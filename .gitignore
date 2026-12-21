@@ -1,0 +1,23 @@
+# ESP-IDF build outputs
+build/
+build_*/
+
+# Local generated sdkconfig (keep sdkconfig.defaults*)
+sdkconfig
+sdkconfig.old
+*_sdkconfig
+
+# Managed components & locks
+managed_components/
+dependencies.lock
+
+# Auto-synced ESP8266 library copy (regenerate with tools/esp8266_partner/sync_ds_proto.ps1)
+tools/esp8266_partner/src/
+
+# Editor / OS / Python temp files
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.log
