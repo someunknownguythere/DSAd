@@ -4,6 +4,10 @@ Thư viện IP C11 (`components/ds_proto/`) và firmware triển khai giao thứ
 
 > **Tài liệu chính (đọc trước):** Sổ tay đặc tả tổng thể chuẩn NXP UM10204 gồm 16 trang và 8 sơ đồ vector SVG — **[UM_DS_PROTO.pdf](docs_pdf/UM_DS_PROTO.pdf)** ([bản Markdown](docs/UM_DS_PROTO.md)).
 
+![Sơ đồ kết nối DSAd](docs/assets/dsad_topology.svg)
+
+![Dạng sóng Pure Data-Strobe của DSAd](docs/assets/dsad_waveform.svg)
+
 ## Tính năng nổi bật
 
 - **2 dây tín hiệu (`D`, `S`) + `GND` chung:** giải mã Pure Data-Strobe `1 bit / transition` (`Clock_virtual = D ⊕ S`, 0 LUT, miễn nhiễm skew giữa hai dây), trạng thái nghỉ an toàn `INPUT + PULL-UP`.

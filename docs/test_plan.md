@@ -3,19 +3,19 @@
 Tài liệu đặc tả **chiến lược kiểm thử toàn diện 7 tầng** (`ST → UT → MK → HW → AD → RC → BM/PT`) và **hành vi kỳ vọng định lượng (Expected Behavior & Pass/Fail Criteria)** cho thư viện **`components/ds_proto/`** và firmware **`main/`** trên **ESP32-WROOM-32**.
 
 Tài liệu liên quan:
-- Yêu cầu bài toán: [yêu cầu.md](file:///c:/workspace/project_tf_protocol/yêu%20cầu.md)
-- Thiết kế giao thức: [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)
-- Đặc tả module & API: [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)
-- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md)
-- Đặc tả phục hồi lỗi: [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md)
-- An toàn phần cứng: [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)
-- Cơ chế đo lường: [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)
+- Yêu cầu bài toán: [yêu cầu.md](../yêu%20cầu.md)
+- Thiết kế giao thức: [protocol_design.md](protocol_design.md)
+- Đặc tả module & API: [protocol_spec_modules.md](protocol_spec_modules.md)
+- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](coding_rule.md)
+- Đặc tả phục hồi lỗi: [recovery_spec.md](recovery_spec.md)
+- An toàn phần cứng: [safety_rule.md](safety_rule.md)
+- Cơ chế đo lường: [co_che_do_luong.md](co_che_do_luong.md)
 
 ---
 
 ## 1. Ma trận truy vết yêu cầu (Requirements Traceability)
 
-| Yêu cầu từ [yêu cầu.md](file:///c:/workspace/project_tf_protocol/yêu%20cầu.md) / Tài liệu | Nhóm Test Case kiểm chứng |
+| Yêu cầu từ [yêu cầu.md](../yêu%20cầu.md) / Tài liệu | Nhóm Test Case kiểm chứng |
 | :--- | :--- |
 | Dùng 01 ESP32-WROOM-32, ESP-IDF, 2 task trên 2 nhân, ≤ 2 dây, không UART/SPI/I2C/I2S, không linh kiện ngoài | `ST-02`, `HW-01`, `HW-04` |
 | Dữ liệu nhị phân bất kỳ — đúng nội dung, kích thước, thứ tự (`App Loss = 0%`) | `UT-01`, `UT-02`, `UT-04`, `AD-01`, `AD-02` |
@@ -32,7 +32,7 @@ Tài liệu liên quan:
 | ID | Mục tiêu / Thiết lập | Hành vi kỳ vọng (Expected Behavior) | Tiêu chí Pass |
 | :--- | :--- | :--- | :--- |
 | **`ST-01`** | Đối chiếu đồng bộ giữa toàn bộ tài liệu trong `docs/` | Không còn tên hàm/struct/constant cũ mâu thuẫn (`phy_frame_id`, `CTRL_HELLO`, `CTRL_RESYNC`, `whole_frame_crit`, `rx_bench_stats_t`, `ds_link_tx`, `DS_TX_PIN_D` trong thư viện) | 0 mâu thuẫn chưa giải thích |
-| **`ST-02`** | Code Review Gate theo [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md) | Compile `-Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type`; quét `#include` ngoài `src/hal/`; quét `xTaskCreate`, `malloc`, `ESP_LOG`, `printf` trong `components/ds_proto/` | 0 warning; 0 vi phạm ranh giới thư viện; 0 `malloc` trong hot-path |
+| **`ST-02`** | Code Review Gate theo [coding_rule.md](coding_rule.md) | Compile `-Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type`; quét `#include` ngoài `src/hal/`; quét `xTaskCreate`, `malloc`, `ESP_LOG`, `printf` trong `components/ds_proto/` | 0 warning; 0 vi phạm ranh giới thư viện; 0 `malloc` trong hot-path |
 | **`ST-03`** | Gọi `ds_config_verify_invariants()` cho `RATE_ID = 0..11` | Tự động kiểm tra cả 5 bất đẳng thức an toàn timing (kể cả `CTRL_STATS` gọn trong `RX_EOF_LINGER = 10 ms` và `hold_us(0) < 80 µs < 150 µs`) | Trả `true`, 0 assert fail |
 
 ---
@@ -84,7 +84,7 @@ Chạy `ds_tx` + `ds_rx` nối qua `ds_hal_mock.c` (mô phỏng 2 dây `D, S` tr
 | **`AD-01`** | Bật auto-adapt, chạy **`256 KB`** cho mỗi mẫu: `PRBS`, `ALL_00`, `ALL_FF`, `AA_55` | Mọi mẫu đều có cạnh chuyển đều nhờ Data-Strobe; `ds_adapt` hoạt động ổn định trên cả `ALL_00`/`ALL_FF` | `App Loss = 0%`, `frames_payload_err = 0`, `global_crc32` Tx == Rx cho 4/4 mẫu |
 | **`AD-02`** | Truyền kích thước biên & lẻ: **`1, 15, 16, 17, 31, 33, 63, 65, 1001, 262143 B`** | Xử lý đúng phần dư không chia hết `16/32/64`; gói cuối có `TYPE = DATA_EOF` và `RATE_ID = R_old` | `valid_unique_payload_bytes == total_bytes` và `global_crc32` khớp 10/10 |
 | **`AD-03`** | Không sửa code, chạy lần lượt trên các độ dài dây (vd. `10 cm`, `1–2 m`, `5–10 m`, `15–30 m`) | Tự leo & hội tụ theo đặc tính dây (`rate_hist[]` tập trung ở vùng `9..11` cho `10 cm`, giảm dần khi dây dài hơn); không dao động lên–xuống liên tục (nhờ hysteresis + cooldown `12`) | `App Loss = 0%`, `global_crc32` khớp, `trial_reverts` thấp |
-| **`AD-04`** | Kiểm tra bộ đo độc lập tại Rx & `CTRL_STATS` | `t_wake_us < t_data_start_us < t_end_us`; nhận `CTRL_STATS` trong `RX_EOF_LINGER (10 ms)` (`has_tx_stats == true`); công thức Goodput, `sync_miss`, `Raw PDR` khớp [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md) | `sync_miss >= 0`, `Raw PDR ∈ [0, 1]`, số liệu tự nhất quán |
+| **`AD-04`** | Kiểm tra bộ đo độc lập tại Rx & `CTRL_STATS` | `t_wake_us < t_data_start_us < t_end_us`; nhận `CTRL_STATS` trong `RX_EOF_LINGER (10 ms)` (`has_tx_stats == true`); công thức Goodput, `sync_miss`, `Raw PDR` khớp [co_che_do_luong.md](co_che_do_luong.md) | `sync_miss >= 0`, `Raw PDR ∈ [0, 1]`, số liệu tự nhất quán |
 
 ---
 

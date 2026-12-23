@@ -1,15 +1,15 @@
 # Đặc tả Module Kỹ thuật DSAd — Thư viện `components/ds_proto/` (ESP-IDF)
 
-Tài liệu phân rã [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md) thành **8 module độc lập** theo kiến trúc thư viện driver chuẩn trong [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md), kèm API contract, cấu trúc dữ liệu, bất biến an toàn (invariants), checklist bring-up 5 giai đoạn và bảng debug nhanh. Đã đồng bộ **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md). *(Các mục `B3, C2, C3` hoãn sau thực nghiệm Stage 2.)*
+Tài liệu phân rã [protocol_design.md](protocol_design.md) thành **8 module độc lập** theo kiến trúc thư viện driver chuẩn trong [coding_rule.md](coding_rule.md), kèm API contract, cấu trúc dữ liệu, bất biến an toàn (invariants), checklist bring-up 5 giai đoạn và bảng debug nhanh. Đã đồng bộ **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](design_review.md). *(Các mục `B3, C2, C3` hoãn sau thực nghiệm Stage 2.)*
 
 Tài liệu tham chiếu:
-- Thiết kế tổng thể: [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)
-- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md)
-- Quy tắc an toàn điện & GPIO: [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)
-- Phương pháp đo Goodput & PDR: [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)
-- Đặc tả phục hồi & edge cases: [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md)
-- Kế hoạch kiểm thử & hành vi kỳ vọng: [test_plan.md](file:///c:/workspace/project_tf_protocol/docs/test_plan.md)
-- Nhật ký rà soát: [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md)
+- Thiết kế tổng thể: [protocol_design.md](protocol_design.md)
+- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](coding_rule.md)
+- Quy tắc an toàn điện & GPIO: [safety_rule.md](safety_rule.md)
+- Phương pháp đo Goodput & PDR: [co_che_do_luong.md](co_che_do_luong.md)
+- Đặc tả phục hồi & edge cases: [recovery_spec.md](recovery_spec.md)
+- Kế hoạch kiểm thử & hành vi kỳ vọng: [test_plan.md](test_plan.md)
+- Nhật ký rà soát: [design_review.md](design_review.md)
 
 ---
 
@@ -242,7 +242,7 @@ uint32_t ds_crc32_update(uint32_t crc, const uint8_t *data, size_t len); // Qua 
 
 ### Module 3: `src/hal/ds_hal.h` — Lớp Cô lập Phần cứng Đa nền tảng ESP
 
-*(Cô lập 100% thanh ghi GPIO, `CCOUNT`, timer, critical section, ISR, CPU freq, và CRC-32 ROM cho **ESP32/S2/S3**, **ESP32-C3/C6**, **ESP8266**, và **Host Mock** theo [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md)).*
+*(Cô lập 100% thanh ghi GPIO, `CCOUNT`, timer, critical section, ISR, CPU freq, và CRC-32 ROM cho **ESP32/S2/S3**, **ESP32-C3/C6**, **ESP8266**, và **Host Mock** theo [coding_rule.md](coding_rule.md)).*
 
 #### API Contract & Invariants
 | Hàm / Macro | Thuộc tính | Hành vi & Bất biến an toàn |
@@ -378,7 +378,7 @@ void    ds_adapt_on_link_reset(ds_adapt_ctx_t *ctx);
 
 ### Module 7: `include/ds_tx.h`, `include/ds_rx.h`, `src/ds_tx.c`, `src/ds_rx.c` — Public Driver API & State Machines
 
-#### Public API (khớp hoàn toàn [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md))
+#### Public API (khớp hoàn toàn [coding_rule.md](coding_rule.md))
 ```c
 /* include/ds_tx.h */
 typedef struct ds_tx_ctx_s *ds_tx_handle_t;
@@ -455,13 +455,13 @@ ds_err_t ds_rx_receive_session(ds_rx_handle_t handle, uint32_t wait_wake_ms,
 
 ---
 
-## 3. Master Checklist Bring-up (Chi tiết đầy đủ tại [test_plan.md](file:///c:/workspace/project_tf_protocol/docs/test_plan.md))
+## 3. Master Checklist Bring-up (Chi tiết đầy đủ tại [test_plan.md](test_plan.md))
 
 - [ ] **Stage 0 (`ST-01..03`, `UT-01..06`, `MK-01..06`)**: Compile 0 warning, `ds_config_verify_invariants()`, unit test thuần logic & mock HAL simulation.
 - [ ] **Stage 1 (`HW-01..02`)**: An toàn điện `GPIO_DRIVE_CAP_0`, kiểm tra thông mạch `D`/`S`, debounce `Wake`.
 - [ ] **Stage 2 (`HW-03..05`)**: Fixed-Rate Sweep `RATE 0..11` trên dây 10 cm, đo `T_rx_proc`/`T_tx_proc`, kiểm chứng `N=3` ở `RATE 11`, đánh giá có áp dụng **`B3, C2, C3`** hay không.
 - [ ] **Stage 3 (`AD-01..04`)**: Full Adaptive với 4 mẫu stress, kích thước lẻ, đa độ dài dây, xác minh `global_crc32` & Raw PDR từ `CTRL_STATS`.
-- [ ] **Stage 4 (`RC-01..10`)**: Đủ 10 bài test tiêm lỗi `T1..T10` theo [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md).
+- [ ] **Stage 4 (`RC-01..10`)**: Đủ 10 bài test tiêm lỗi `T1..T10` theo [recovery_spec.md](recovery_spec.md).
 
 ---
 
