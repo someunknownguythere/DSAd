@@ -3,10 +3,10 @@
 Tài liệu này mô tả cấu trúc, API công khai, cách tích hợp (copy-paste ready) và cách port thư viện giao thức **DSAd (Data Strobe Adaptive Transfer protocol)** 2 dây bán song công (`components/ds_proto/`) sang các nền tảng vi điều khiển khác.
 
 Xem thêm các tài liệu thiết kế gốc:
-- [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md) — Đặc tả giao thức & timing
-- [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md) — Quy tắc kiến trúc thư viện & C11
-- [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md) — An toàn điện & xung đột bus
-- [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md) — Cơ chế đo Goodput / Raw PDR
+- [protocol_design.md](protocol_design.md) — Đặc tả giao thức & timing
+- [coding_rule.md](coding_rule.md) — Quy tắc kiến trúc thư viện & C11
+- [safety_rule.md](safety_rule.md) — An toàn điện & xung đột bus
+- [co_che_do_luong.md](co_che_do_luong.md) — Cơ chế đo Goodput / Raw PDR
 
 ---
 
@@ -54,7 +54,7 @@ components/ds_proto/
 
 ## 2. Tham chiếu Public API
 
-### 2.1. Hằng số, lỗi & thống kê — [ds_types.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/include/ds_types.h)
+### 2.1. Hằng số, lỗi & thống kê — [ds_types.h](../components/ds_proto/include/ds_types.h)
 
 - `DS_RATE_COUNT = 12U` (`RATE_ID` từ `0` đến `11`), `DS_BASE_RATE_ID = 0U`
 - `DS_MAX_PAYLOAD_LEN = 64U` (`16 B` ở RATE `0..5`, `32 B` ở `6..8`, `64 B` ở `9..11`)
@@ -70,7 +70,7 @@ components/ds_proto/
 - `ds_tx_stats_t`: `total_tx_frames`, `retransmissions`, `ack_timeouts`, `link_recoveries`, `global_crc32`.
 - `ds_rx_stats_t`: `t_wake_us`, `t_data_start_us`, `t_end_us`, `rx_valid`, `rx_crc_err`, các bộ đếm lỗi PHY, `unique_packets_ok`, `frames_dup`, `frames_payload_err`, `trial_reverts`, `base_fallbacks`, `rate_hist[12]`, `valid_unique_payload_bytes`, `global_crc32`, `has_tx_stats`, `reported_tx_frames`, `reported_tx_crc32`, `session_id`, `pattern_id`, `expected_total_bytes`.
 
-### 2.2. API phía phát (Tx) — [ds_tx.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/include/ds_tx.h)
+### 2.2. API phía phát (Tx) — [ds_tx.h](../components/ds_proto/include/ds_tx.h)
 
 | Hàm / Macro | Chức năng |
 | :--- | :--- |
@@ -82,7 +82,7 @@ components/ds_proto/
 | `ds_tx_send_stream(handle, session_id, pattern_id, total_bytes, out_stats)` | Truyền luồng dữ liệu qua `fill_payload_cb(offset, dst, len, user_ctx)`. |
 | `ds_tx_get_trace(handle)` | Trả con trỏ chỉ đọc tới `ds_trace_buf_t` nội bộ của handle Tx. |
 
-### 2.3. API phía nhận (Rx) — [ds_rx.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/include/ds_rx.h)
+### 2.3. API phía nhận (Rx) — [ds_rx.h](../components/ds_proto/include/ds_rx.h)
 
 | Hàm / Macro | Chức năng |
 | :--- | :--- |
@@ -94,7 +94,7 @@ components/ds_proto/
 | `on_payload_cb(offset, src, len, user_ctx)` | Gọi **đúng 1 lần** cho mỗi đoạn payload hợp lệ, duy nhất, đúng thứ tự; trả `false` sẽ tăng `frames_payload_err`. |
 | `ds_rx_get_trace(handle)` | Trả con trỏ chỉ đọc tới `ds_trace_buf_t` nội bộ của handle Rx. |
 
-### 2.4. API chẩn đoán — [ds_diag.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/include/ds_diag.h)
+### 2.4. API chẩn đoán — [ds_diag.h](../components/ds_proto/include/ds_diag.h)
 
 - `ds_diag_err_name(err)` / `ds_diag_ev_name(ev)` / `ds_diag_tx_state_name(state)` / `ds_diag_rx_state_name(state)` — trả chuỗi tên tĩnh.
 - `ds_diag_snapshot(buf, out, max_items)` — sao chép các bản ghi `ds_trace_event_t` (12 B/bản ghi, tối đa `DS_TRACE_CAPACITY = 256`) theo thứ tự cũ → mới.
@@ -106,7 +106,7 @@ components/ds_proto/
 
 ## 3. Hướng dẫn implement & tích hợp (copy-paste ready)
 
-### 3.0. Cách dùng nhanh kiểu `Wire.h` — [ds_proto.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/include/ds_proto.h) *(khuyến nghị)*
+### 3.0. Cách dùng nhanh kiểu `Wire.h` — [ds_proto.h](../components/ds_proto/include/ds_proto.h) *(khuyến nghị)*
 
 Nếu không cần callback streaming hay cấu hình sâu, chỉ cần include `ds_proto.h` để gửi/nhận bằng **1 dòng lệnh** (handle tự khởi tạo lazy và tự chuyển vai trò Tx/Rx bán song công):
 
@@ -135,7 +135,7 @@ char buf[128];
 int n = wire.receive(buf, sizeof(buf) - 1, 500);
 ```
 
-Xem ví dụ hoàn chỉnh tại [examples/basic_usage/main.c](file:///c:/workspace/project_tf_protocol/examples/basic_usage/main.c). *(Với dual-core, khai báo 2 biến `ds_link_t` riêng cho Tx và Rx vì facade không dùng biến toàn cục.)*
+Xem ví dụ hoàn chỉnh tại [examples/basic_usage/main.c](../examples/basic_usage/main.c). *(Với dual-core, khai báo 2 biến `ds_link_t` riêng cho Tx và Rx vì facade không dùng biến toàn cục.)*
 
 ### 3.1. Thêm `ds_proto` vào dự án ESP-IDF
 
@@ -150,7 +150,7 @@ idf_component_register(
 )
 ```
 
-> Chỉ cần thêm `PRIV_INCLUDE_DIRS "../components/ds_proto/src" "../components/ds_proto/src/hal"` nếu file app của bạn gọi trực tiếp API nội bộ như trong `main/ds_tests.c` (xem [main/CMakeLists.txt](file:///c:/workspace/project_tf_protocol/main/CMakeLists.txt)).
+> Chỉ cần thêm `PRIV_INCLUDE_DIRS "../components/ds_proto/src" "../components/ds_proto/src/hal"` nếu file app của bạn gọi trực tiếp API nội bộ như trong `main/ds_tests.c` (xem [main/CMakeLists.txt](../main/CMakeLists.txt)).
 
 ### 3.2. Ví dụ Tx tối giản — gửi bộ đệm (`ds_tx_send_buf`)
 
@@ -271,7 +271,7 @@ xTaskCreatePinnedToCore(tx_task, "ds_tx", 8192, NULL,  8, NULL, 0);
 
 ### 3.6. Tích hợp cho ESP8266 (Arduino CLI)
 
-Arduino CLI sao chép sketch sang thư mục tạm khi compile, nên dự án dùng script [sync_ds_proto.ps1](file:///c:/workspace/project_tf_protocol/tools/esp8266_partner/sync_ds_proto.ps1) để đồng bộ nguồn `components/ds_proto/` kèm `ds_hal_esp8266.c` (loại bỏ HAL IDF/Mock) vào `tools/esp8266_partner/src/`:
+Arduino CLI sao chép sketch sang thư mục tạm khi compile, nên dự án dùng script [sync_ds_proto.ps1](../tools/esp8266_partner/sync_ds_proto.ps1) để đồng bộ nguồn `components/ds_proto/` kèm `ds_hal_esp8266.c` (loại bỏ HAL IDF/Mock) vào `tools/esp8266_partner/src/`:
 
 ```powershell
 # 1. Đồng bộ thư viện về sketch ESP8266
@@ -291,7 +291,7 @@ Arduino CLI sao chép sketch sang thư mục tạm khi compile, nên dự án d�
 
 ## 4. Hướng dẫn port sang nền tảng khác (`ds_hal.h`)
 
-Để chạy `ds_proto` trên vi điều khiển khác (STM32, RP2040, Linux Mock, ...), chỉ cần tạo 1 file mới `components/ds_proto/src/hal/ds_hal_<mcu>.c` hiện thực các nhóm hàm khai báo trong [ds_hal.h](file:///c:/workspace/project_tf_protocol/components/ds_proto/src/hal/ds_hal.h) (không phải sửa bất kỳ file logic nào trong `src/`):
+Để chạy `ds_proto` trên vi điều khiển khác (STM32, RP2040, Linux Mock, ...), chỉ cần tạo 1 file mới `components/ds_proto/src/hal/ds_hal_<mcu>.c` hiện thực các nhóm hàm khai báo trong [ds_hal.h](../components/ds_proto/src/hal/ds_hal.h) (không phải sửa bất kỳ file logic nào trong `src/`):
 
 | Nhóm hàm HAL | Yêu cầu tối thiểu |
 | :--- | :--- |
@@ -309,7 +309,7 @@ Arduino CLI sao chép sketch sang thư mục tạm khi compile, nên dự án d�
 1. **An toàn điện**:
    - Chỉ nối chung **`GND`** giữa hai board; **không** nối chung `3V3`/`5V` khi cả hai cùng cắm USB.
    - **Không** nối trực tiếp board logic 5 V (như Arduino Uno) vào GPIO 3.3 V của ESP32/ESP8266.
-   - Tránh chân strapping, flash, USB, UART0, input-only (trên ESP32-C3 board hiện tại không dùng `GPIO 5..10`). Chi tiết trong [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md).
+   - Tránh chân strapping, flash, USB, UART0, input-only (trên ESP32-C3 board hiện tại không dùng `GPIO 5..10`). Chi tiết trong [safety_rule.md](safety_rule.md).
 2. **Callback phải nhanh & không blocking**:
    - Không gọi `printf`, `ESP_LOG`, hoặc I/O chậm trong `fill_payload_cb` / `on_payload_cb` vì dễ làm Rx trễ mốc `T_rx_ack_deadline = 400 µs`.
 3. **Xử lý `ds_err_t` đúng cách**:

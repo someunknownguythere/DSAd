@@ -3,11 +3,11 @@
 Tài liệu quy định kiến trúc đóng gói thư viện, ranh giới trách nhiệm giữa **Thư viện giao thức (`ds_proto`)** và **Firmware ứng dụng (`main`)**, chiến lược tương thích đa nền tảng ESP (ESP32 mọi revision, ESP32-S2/S3/C3/C6, ESP8266), cùng các quy chuẩn viết code C đơn giản, dễ đọc, dễ kiểm soát và an toàn phần cứng.
 
 Tài liệu liên quan:
-- Yêu cầu bài toán: [yêu cầu.md](file:///c:/workspace/project_tf_protocol/yêu%20cầu.md)
-- Thiết kế giao thức tổng thể: [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)
-- Đặc tả 8 module kỹ thuật: [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)
-- Quy tắc an toàn phần cứng & điện: [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)
-- Cơ chế phục hồi lỗi: [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md)
+- Yêu cầu bài toán: [yêu cầu.md](../yêu%20cầu.md)
+- Thiết kế giao thức tổng thể: [protocol_design.md](protocol_design.md)
+- Đặc tả 8 module kỹ thuật: [protocol_spec_modules.md](protocol_spec_modules.md)
+- Quy tắc an toàn phần cứng & điện: [safety_rule.md](safety_rule.md)
+- Cơ chế phục hồi lỗi: [recovery_spec.md](recovery_spec.md)
 
 ---
 
@@ -129,7 +129,7 @@ project_tf_protocol/
 ## 6. Xử lý Lỗi, An toàn Phần cứng & Quy tắc Debug
 
 - **Luôn kiểm tra và truyền trả `ds_err_t`**: cấm bỏ qua giá trị trả về của hàm `init`, `send`, `recv`, `validate_pins`.
-- **Single-Exit `goto cleanup;` bắt buộc**: mọi hàm có gọi `ds_hal_bus_acquire_tx()` hoặc `ds_hal_crit_enter()` bắt buộc có đúng **1 nhãn `cleanup:`** ở cuối hàm để luôn trả chân về `INPUT + PULL-UP` và nhả critical section trên mọi nhánh thoát (tuân thủ [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)).
+- **Single-Exit `goto cleanup;` bắt buộc**: mọi hàm có gọi `ds_hal_bus_acquire_tx()` hoặc `ds_hal_crit_enter()` bắt buộc có đúng **1 nhãn `cleanup:`** ở cuối hàm để luôn trả chân về `INPUT + PULL-UP` và nhả critical section trên mọi nhánh thoát (tuân thủ [safety_rule.md](safety_rule.md)).
 - **Mọi vòng lặp `while` chờ tín hiệu phần cứng đều phải có timeout hữu hạn**:
   - So sánh chu kỳ 32-bit bắt buộc dùng hiệu có dấu: `(int32_t)(ds_hal_get_cycles() - target) < 0` (chống lỗi tràn 32-bit `CCOUNT`).
 - **Không log UART trong hot-path**: cấm `ESP_LOG*` / `printf` trong `ds_phy`, `ds_hal`, vòng lặp `ds_tx` / `ds_rx`. Mọi sự kiện debug ghi vào `ds_diag_log()` (`< 100 ns` trong RAM) và do `main.c` gọi `ds_diag_dump_uart()` sau khi phiên kết thúc hoặc timeout.

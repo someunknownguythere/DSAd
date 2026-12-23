@@ -2,6 +2,10 @@
 
 Thư mục đóng gói sạch chỉ gồm **thư viện lõi `ds_proto`**, **ví dụ sử dụng cơ bản** và **tài liệu đặc tả/hướng dẫn** (đã loại bỏ toàn bộ mã test case, mock HAL, fault-injector và file build).
 
+![Sơ đồ kết nối DSAd](docs/assets/dsad_topology.svg)
+
+![Dạng sóng Pure Data-Strobe của DSAd](docs/assets/dsad_waveform.svg)
+
 ## Cấu trúc thư mục
 
 | Đường dẫn | Nội dung |
@@ -24,8 +28,23 @@ Thư mục đóng gói sạch chỉ gồm **thư viện lõi `ds_proto`**, **ví
 | [examples/bandwidth_benchmark/main.c](examples/bandwidth_benchmark/main.c) | `ds_tx_send_stream` + `ds_rx_stats_t` | **Đo băng thông & PDR lặp `N = 5` lần (`16 KB`)**: tính Effective/Steady-State Goodput (avg/min/max), Setup Time, Raw PDR/Drop Rate & Rate Histogram (`R0..R11`) |
 | [examples/diag_trace/main.c](examples/diag_trace/main.c) | `ds_diag.h` | **Chẩn đoán & trích xuất trace ring buffer** (`ds_diag_format_tx_stats`, `ds_diag_format_rx_stats`, `ds_diag_format_trace`) không làm trễ hot-path |
 
-## Tích hợp nhanh vào dự án ESP-IDF
+## Tích hợp nhanh vào dự án
 
+### ESP-IDF Component Manager (`main/idf_component.yml`)
+```yaml
+dependencies:
+  ds_proto:
+    git: https://github.com/someunknownguythere/DSAd.git
+    path: components/ds_proto
+```
+
+### PlatformIO (`platformio.ini`)
+```ini
+lib_deps =
+  https://github.com/someunknownguythere/DSAd.git#release
+```
+
+### Hoặc copy thủ công (ESP-IDF)
 1. Copy thư mục `components/ds_proto/` vào thư mục `components/` của dự án.
 2. Thêm `REQUIRES ds_proto` vào `main/CMakeLists.txt`.
 3. Sử dụng trong mã nguồn:

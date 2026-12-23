@@ -5,7 +5,7 @@
 - Cơ chế đo lường được **tích hợp trực tiếp trong Rx Task** (bên nhận).
 - **Độc lập hoàn toàn với Tx Task**: không chia sẻ buffer payload hay biến trạng thái truyền qua RAM giữa hai nhân, đảm bảo số liệu khách quan như hai thiết bị rời giao tiếp qua dây dẫn vật lý.
 - Dùng bộ đếm thời gian phần cứng `esp_timer_get_time()` (độ phân giải 1 µs) để bấm giờ.
-- Áp dụng cho giao thức **2 dây Pure Data-Strobe (D-S) Half-Duplex** (xem [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)).
+- Áp dụng cho giao thức **2 dây Pure Data-Strobe (D-S) Half-Duplex** (xem [protocol_design.md](protocol_design.md)).
 
 ## 2. Các mốc thời gian đo
 
@@ -35,7 +35,7 @@ Trong mỗi phiên truyền, Rx ghi nhận 3 mốc thời gian:
 
 ### 3.2. Tỉ lệ mất gói (Packet Drop Rate — PDR)
 
-*(Đã đồng bộ theo mục `D` trong [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md): khung `DATA` không còn mang `phy_frame_id` để giữ header gọn 2 byte.)*
+*(Đã đồng bộ theo mục `D` trong [design_review.md](design_review.md): khung `DATA` không còn mang `phy_frame_id` để giữ header gọn 2 byte.)*
 
 - **Tầng Link — Raw PDR**: Sau khi Rx đã chốt `t_end` và gửi `ACK` cuối của `DATA_EOF`, Tx gửi riêng 1 gói điều khiển **`CTRL_STATS`** ở **`R_old`** (nằm gọn trong cửa sổ `RX_EOF_LINGER = 10 ms`, tối đa `4.24 ms` ở `RATE 0`, và nằm ngoài cửa sổ đo `t_wake .. t_end`) mang `total_tx_frames` (tổng số frame vật lý `DATA`/`DATA_EOF` đã phát, gồm cả gửi lại) và `global_crc32`. Từ đó Rx tính:
 
@@ -64,7 +64,7 @@ Trong mỗi phiên truyền, Rx ghi nhận 3 mốc thời gian:
 
 ## 5. Lưu ý kỹ thuật khi triển khai trên ESP-IDF
 
-- Lưu thống kê vào một struct nhẹ trong RAM (đồng bộ với [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)):
+- Lưu thống kê vào một struct nhẹ trong RAM (đồng bộ với [protocol_spec_modules.md](protocol_spec_modules.md)):
 
   ```c
   typedef struct {

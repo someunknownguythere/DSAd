@@ -436,7 +436,7 @@ char buf[128];
 int n = wire.receive(buf, sizeof(buf) - 1, 500);
 ```
 
-*(Xem ví dụ dual-core hoàn chỉnh tại [examples/basic_usage/main.c](file:///c:/workspace/project_tf_protocol/examples/basic_usage/main.c). Với dual-core, khai báo 2 biến `ds_link_t` tách biệt cho Tx và Rx.)*
+*(Xem ví dụ dual-core hoàn chỉnh tại [examples/basic_usage/main.c](../examples/basic_usage/main.c). Với dual-core, khai báo 2 biến `ds_link_t` tách biệt cho Tx và Rx.)*
 
 ### 8.3. Mức 2 — Driver API đầy đủ (Streaming lớn, Dual-Core & Trace)
 

@@ -1,0 +1,46 @@
+<svg viewBox="0 0 720 190" xmlns="http://www.w3.org/2000/svg" class="um-svg">
+  <rect width="100%" height="100%" fill="#ffffff" rx="6"/>
+  <style>
+    .grid { stroke:#e2e8f0; stroke-width:1; stroke-dasharray:3 3; }
+    .lbl { font:600 11px "Segoe UI",Arial,sans-serif; fill:#0f172a; }
+    .sm { font:10px Consolas,monospace; fill:#334155; }
+    .sigD { stroke:#0284c7; stroke-width:2.2; fill:none; }
+    .sigS { stroke:#d97706; stroke-width:2.2; fill:none; }
+    .sigC { stroke:#16a34a; stroke-width:1.8; fill:none; }
+    .hl { fill:#eff6ff; }
+    .hl2 { fill:#fef3c7; }
+  </style>
+  <!-- Slot highlights: IDLE(70-120) SOF(120-180) b0..b5(180-540, 60px each) STOP(540-600) IDLE(600-690) -->
+  <rect x="120" y="22" width="60" height="145" class="hl"/>
+  <rect x="540" y="22" width="60" height="145" class="hl2"/>
+  <line x1="120" y1="22" x2="120" y2="168" class="grid"/>
+  <line x1="180" y1="22" x2="180" y2="168" class="grid"/>
+  <line x1="240" y1="22" x2="240" y2="168" class="grid"/>
+  <line x1="300" y1="22" x2="300" y2="168" class="grid"/>
+  <line x1="360" y1="22" x2="360" y2="168" class="grid"/>
+  <line x1="420" y1="22" x2="420" y2="168" class="grid"/>
+  <line x1="480" y1="22" x2="480" y2="168" class="grid"/>
+  <line x1="540" y1="22" x2="540" y2="168" class="grid"/>
+  <line x1="600" y1="22" x2="600" y2="168" class="grid"/>
+  <!-- Top labels -->
+  <text x="95" y="16" text-anchor="middle" class="sm">IDLE</text>
+  <text x="150" y="16" text-anchor="middle" class="lbl">SOF</text>
+  <text x="210" y="16" text-anchor="middle" class="lbl">b0 = 1</text>
+  <text x="270" y="16" text-anchor="middle" class="lbl">b1 = 1</text>
+  <text x="330" y="16" text-anchor="middle" class="lbl">b2 = 0</text>
+  <text x="390" y="16" text-anchor="middle" class="lbl">b3 = 0</text>
+  <text x="450" y="16" text-anchor="middle" class="lbl">b4 = 1</text>
+  <text x="510" y="16" text-anchor="middle" class="lbl">b5 = 0</text>
+  <text x="570" y="16" text-anchor="middle" class="lbl">STOP</text>
+  <text x="645" y="16" text-anchor="middle" class="sm">IDLE</text>
+  <!-- Wire D: 1(IDLE), 0(SOF), 1(b0), 1(b1), 0(b2), 0(b3), 1(b4), 0(b5), 1(STOP), 1(IDLE) -->
+  <text x="14" y="55" class="lbl" fill="#0284c7">Wire D</text>
+  <polyline points="70,36 120,36 120,66 180,66 180,36 300,36 300,66 420,66 420,36 480,36 480,66 540,66 540,36 690,36" class="sigD"/>
+  <!-- Wire S: 1(IDLE), 0(SOF), 0(b0), 1(b1), 1(b2), 0(b3), 0(b4), 0(b5), 1(STOP), 1(IDLE) -->
+  <text x="14" y="103" class="lbl" fill="#d97706">Wire S</text>
+  <polyline points="70,84 120,84 120,114 240,114 240,84 360,84 360,114 540,114 540,84 690,84" class="sigS"/>
+  <!-- Virtual Clock D xor S: 0(IDLE), 0(SOF), 1(b0), 0(b1), 1(b2), 0(b3), 1(b4), 0(b5), 0(STOP), 0(IDLE) -->
+  <text x="14" y="151" class="lbl" fill="#16a34a">D ⊕ S</text>
+  <polyline points="70,160 180,160 180,132 240,132 240,160 300,160 300,132 360,132 360,160 420,160 420,132 480,132 480,160 690,160" class="sigC"/>
+  <text x="360" y="183" text-anchor="middle" class="sm">Mỗi bit kéo dài 1 × T_hold và chỉ đổi ĐÚNG 1 dây (D nếu b != D_prev, ngược lại đảo S) → 0 skew</text>
+</svg>

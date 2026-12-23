@@ -2,10 +2,10 @@
 
 - **Ngày rà soát**: 2026-12-21
 - **Phạm vi đối chiếu**:
-  - [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)
-  - [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)
-  - [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md)
-  - [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)
+  - [protocol_design.md](protocol_design.md)
+  - [protocol_spec_modules.md](protocol_spec_modules.md)
+  - [recovery_spec.md](recovery_spec.md)
+  - [co_che_do_luong.md](co_che_do_luong.md)
 
 ---
 
@@ -22,7 +22,7 @@
 - **Cách sửa**: bộ bắt `SOF` coi `(0,0)` kéo dài hơn `2 × T_hold` là `Wake` và xử lý riêng.
 
 ### A3. Định nghĩa `ERR_RATIO_PCT` đang không thống nhất
-- [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md) đưa ra 2 cách tính: chỉ đếm dây vừa đổi, hoặc đếm cả dây đứng yên. Cách thứ hai làm mẫu số `right` gần gấp đôi, nên ngưỡng `3% / 15%` sẽ cho kết quả khác hẳn.
+- [protocol_spec_modules.md](protocol_spec_modules.md) đưa ra 2 cách tính: chỉ đếm dây vừa đổi, hoặc đếm cả dây đứng yên. Cách thứ hai làm mẫu số `right` gần gấp đôi, nên ngưỡng `3% / 15%` sẽ cho kết quả khác hẳn.
 - **Cách sửa**: chốt một cách duy nhất — `right` và `wrong` chỉ tính trên dây vừa đổi; mẫu sai trên dây đứng yên (xuyên âm) chỉ cộng vào `wrong`.
 - **Lưu ý thêm**: với 3 mẫu (`VOTE_MODE = 11`), chỉ cần 1 mẫu sai đã là 50% của bit đó. Ngưỡng tăng/giảm tốc độ nên kiểm chứng lại riêng cho từng `VOTE_MODE`.
 
@@ -76,9 +76,9 @@ Data-Strobe tự đồng bộ từng bit, không bị trôi pha, nên khung dài
 
 ## D. Điểm lệch giữa các tài liệu
 
-- [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md) vẫn tính Raw PDR qua trường `phy_frame_id` trong header, nhưng khung truyền hiện tại không còn trường này → cần đổi sang lấy `total_tx_frames` từ gói `CTRL_STATS` (hoặc từ `CTRL_SYNC` nếu áp dụng **B1**).
-- [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md) thêm mới `IDLE_QUALIFY`, `T_tx_session_abort_ms`, chu kỳ `RESYNC` `100 ms` và `DS_ERR_LINK_LOST`, nhưng chưa có trong [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md) và enum `ds_err_t` của [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md).
-- Quy tắc **không đổi tốc độ ở gói `DATA_EOF`** mới chỉ có trong [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md), cần đưa vào tài liệu gốc.
+- [co_che_do_luong.md](co_che_do_luong.md) vẫn tính Raw PDR qua trường `phy_frame_id` trong header, nhưng khung truyền hiện tại không còn trường này → cần đổi sang lấy `total_tx_frames` từ gói `CTRL_STATS` (hoặc từ `CTRL_SYNC` nếu áp dụng **B1**).
+- [recovery_spec.md](recovery_spec.md) thêm mới `IDLE_QUALIFY`, `T_tx_session_abort_ms`, chu kỳ `RESYNC` `100 ms` và `DS_ERR_LINK_LOST`, nhưng chưa có trong [protocol_design.md](protocol_design.md) và enum `ds_err_t` của [protocol_spec_modules.md](protocol_spec_modules.md).
+- Quy tắc **không đổi tốc độ ở gói `DATA_EOF`** mới chỉ có trong [recovery_spec.md](recovery_spec.md), cần đưa vào tài liệu gốc.
 
 ---
 

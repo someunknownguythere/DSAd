@@ -1,16 +1,16 @@
 # Đặc tả Thiết kế Giao thức DSAd — Data Strobe Adaptive Transfer Protocol (2 Dây)
 
-Tài liệu đặc tả chi tiết kiến trúc **Pure Data-Strobe (D-S — chuẩn SpaceWire / IEEE 1355)** trên 2 dây bán song công **`D` (Data)** và **`S` (Strobe)**, đã cập nhật các cải tiến từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md) (`A1–A4, B1, B2, B4, B5, C1, C4, D`). *(Các mục `B3, C2, C3` giữ nguyên chờ sau thực nghiệm Stage 2.)*
+Tài liệu đặc tả chi tiết kiến trúc **Pure Data-Strobe (D-S — chuẩn SpaceWire / IEEE 1355)** trên 2 dây bán song công **`D` (Data)** và **`S` (Strobe)**, đã cập nhật các cải tiến từ [design_review.md](design_review.md) (`A1–A4, B1, B2, B4, B5, C1, C4, D`). *(Các mục `B3, C2, C3` giữ nguyên chờ sau thực nghiệm Stage 2.)*
 
 Tài liệu liên quan:
-- Yêu cầu bài toán: [yêu cầu.md](file:///c:/workspace/project_tf_protocol/yêu%20cầu.md)
-- Quy tắc an toàn phần cứng & điện học: [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)
-- Cơ chế đo lường thông lượng & PDR: [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)
-- Đặc tả 8 module code: [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)
-- Đặc tả phục hồi & edge cases: [recovery_spec.md](file:///c:/workspace/project_tf_protocol/docs/recovery_spec.md)
-- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md)
-- Kế hoạch kiểm thử & hành vi kỳ vọng: [test_plan.md](file:///c:/workspace/project_tf_protocol/docs/test_plan.md)
-- Nhật ký rà soát thiết kế: [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md)
+- Yêu cầu bài toán: [yêu cầu.md](../yêu%20cầu.md)
+- Quy tắc an toàn phần cứng & điện học: [safety_rule.md](safety_rule.md)
+- Cơ chế đo lường thông lượng & PDR: [co_che_do_luong.md](co_che_do_luong.md)
+- Đặc tả 8 module code: [protocol_spec_modules.md](protocol_spec_modules.md)
+- Đặc tả phục hồi & edge cases: [recovery_spec.md](recovery_spec.md)
+- Quy chuẩn lập trình & kiến trúc thư viện: [coding_rule.md](coding_rule.md)
+- Kế hoạch kiểm thử & hành vi kỳ vọng: [test_plan.md](test_plan.md)
+- Nhật ký rà soát thiết kế: [design_review.md](design_review.md)
 
 ---
 
@@ -24,8 +24,8 @@ Tài liệu liên quan:
 | Chế độ song công | **Bán song công (Half-Duplex)** — Stop-and-Wait (1 `ACK` sau mỗi 1 `DATA`) |
 | Mã hóa & Đồng bộ | **Pure Data-Strobe (D-S)** tự đồng bộ từng bit (`1 bit / transition`, **`0` bảng tra LUT**), thoát hoàn toàn khỏi UART/SPI/I2C/I2S |
 | Truy cập phần cứng | Thuần thanh ghi GPIO atomic (`GPIO.out_w1ts` / `w1tc`, `GPIO.enable_w1ts` / `w1tc`, `GPIO.in`), định thời **`CCOUNT`**, đặt trong **`IRAM_ATTR`**. **Không** linh kiện ngoài |
-| Trạng thái IDLE chuẩn | Cả 2 phía đặt **`INPUT + PULL-UP` nội** (mức logic IDLE = `(D, S) = (1, 1)`) theo [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md) |
-| Xác minh & đo đạc | Tích hợp độc lập trong **Rx Task**, không chia sẻ buffer payload qua RAM với Tx (xem [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)) |
+| Trạng thái IDLE chuẩn | Cả 2 phía đặt **`INPUT + PULL-UP` nội** (mức logic IDLE = `(D, S) = (1, 1)`) theo [safety_rule.md](safety_rule.md) |
+| Xác minh & đo đạc | Tích hợp độc lập trong **Rx Task**, không chia sẻ buffer payload qua RAM với Tx (xem [co_che_do_luong.md](co_che_do_luong.md)) |
 | Phạm vi độ dài dây | Từ **10 cm trở lên** (đến dây dài ~10–30 m trong điều kiện môi trường lab bình thường) |
 | Kích thước Payload | Thay đổi theo `RATE_ID`: **`16 B`** (`RATE 0..5`), **`32 B`** (`RATE 6..8`), **`64 B`** (`RATE 9..11`) |
 | Mã phát hiện lỗi | Không dùng FEC để tối giản & tối ưu tốc độ; dùng **CRC-16** cho khung Tx→Rx và **CRC-8** cho khung ACK |
@@ -104,7 +104,7 @@ Vì Core 0 (Tx) và Core 1 (Rx) cùng truy cập thanh ghi `GPIO 0..31`:
 
 ### 2.4. Bảng cấu hình tốc độ (`RATE_ID = 0..11`) cho dải dây ≥ 10 cm (`B2, C1`)
 
-*(Giá trị `Cycles (240 MHz)` là tham chiếu cho **ESP32-WROOM-32**; trong code thư viện, chu kỳ thực tế được tính động qua `ds_hal_cpu_freq_mhz()` ở tầng HAL khi gọi `init()` theo [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md). **`VOTE_MODE`, `DRIVE_LOW`, `max_payload`** đều tra từ bảng chung — không truyền trong header khung. Có thể tinh chỉnh lại sau thực nghiệm Stage 2.)*
+*(Giá trị `Cycles (240 MHz)` là tham chiếu cho **ESP32-WROOM-32**; trong code thư viện, chu kỳ thực tế được tính động qua `ds_hal_cpu_freq_mhz()` ở tầng HAL khi gọi `init()` theo [coding_rule.md](coding_rule.md). **`VOTE_MODE`, `DRIVE_LOW`, `max_payload`** đều tra từ bảng chung — không truyền trong header khung. Có thể tinh chỉnh lại sau thực nghiệm Stage 2.)*
 
 | `RATE_ID` | Tốc độ bit thô (`D-S`) | $T_{\text{hold}}$ | Cycles (240 MHz) | `vote_n` (`thresh`) | `DRIVE_LOW` (mA) | `max_payload` | `T_data_max` (gồm HDR+CRC+SOF/STOP) | Dải dây mục tiêu |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -160,7 +160,7 @@ Transitions:  1      8 b       8 b         0..512 b (LEN B)       16 b      1
     - `session_id != last_session_id` → **Phiên mới**: reset thống kê, `expected_seq = 0`, trả `CTRL_ACK(ack_seq = 0, dup = 0)`.
     - `session_id == last_session_id && !last_session_done` → **Nối tiếp phiên**: giữ nguyên dữ liệu/thống kê/`expected_seq`, trả `CTRL_ACK(ack_seq = expected_seq, dup = 1)`.
     - `session_id == last_session_id && last_session_done` → **Phiên đã hoàn tất** (sửa `A4 / Case D2`): trả **`ATYPE = DONE`** (`ack_seq = last_eof_seq, dup = 1`).
-- **`CTRL_STATS` (`opcode = 0x03`, `LEN = 9`)**: `[0]=0x03`, `[1..4]=total_tx_frames (uint32 LE)`, `[5..8]=global_crc32 (uint32 LE)`. *(Tx gửi ở **`R_old`** ngay sau khi nhận `ACK` cuối của `DATA_EOF`, nằm gọn trong cửa sổ `RX_EOF_LINGER = 10 ms` — ở `RATE 0` chỉ mất `106 tr = 4.24 ms`, và nằm ngoài cửa sổ đo `t_wake .. t_end` để không ảnh hưởng Effective Goodput; dùng tính chính xác Raw PDR & xác minh CRC32 theo [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)).*
+- **`CTRL_STATS` (`opcode = 0x03`, `LEN = 9`)**: `[0]=0x03`, `[1..4]=total_tx_frames (uint32 LE)`, `[5..8]=global_crc32 (uint32 LE)`. *(Tx gửi ở **`R_old`** ngay sau khi nhận `ACK` cuối của `DATA_EOF`, nằm gọn trong cửa sổ `RX_EOF_LINGER = 10 ms` — ở `RATE 0` chỉ mất `106 tr = 4.24 ms`, và nằm ngoài cửa sổ đo `t_wake .. t_end` để không ảnh hưởng Effective Goodput; dùng tính chính xác Raw PDR & xác minh CRC32 theo [co_che_do_luong.md](co_che_do_luong.md)).*
 
 #### `CRC-16` (2 byte)
 - Đa thức **`0x1021` (CRC-16-CCITT, init `0xFFFF`)**, tính trên `HDR0 + HDR1 + PAYLOAD` (tối đa 66 byte = 528 bit; vẫn giữ **HD = 4** lên tới ~4 KB). Xác suất lọt lỗi ngẫu nhiên $1/65536$.
@@ -196,7 +196,7 @@ Transitions:  1      8 b        8 b           8 b        1
 #### `CRC-8` (1 byte)
 - Đa thức **AUTOSAR `0x2F`**, tính trên `ACTRL + CH_QUALITY` (2 byte = 16 bit → giữ trọn **HD = 4**).
 
-> **Quy tắc an toàn im lặng khi lỗi (theo [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md))**: Nếu khung `DATA` bị lỗi `CRC-16`, `DS_VIOLATION`, `T_bit_timeout`, sai `STOP`, `GLITCH_FLOOD`, hoặc `LEN > max_payload(R_old)`, Rx **không được phát NACK** (giữ `INPUT + PULL-UP` và chạy `IDLE_QUALIFY`).
+> **Quy tắc an toàn im lặng khi lỗi (theo [safety_rule.md](safety_rule.md))**: Nếu khung `DATA` bị lỗi `CRC-16`, `DS_VIOLATION`, `T_bit_timeout`, sai `STOP`, `GLITCH_FLOOD`, hoặc `LEN > max_payload(R_old)`, Rx **không được phát NACK** (giữ `INPUT + PULL-UP` và chạy `IDLE_QUALIFY`).
 
 ---
 

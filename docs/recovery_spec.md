@@ -1,13 +1,13 @@
 # Đặc tả Cơ chế Phục hồi & Xử lý Edge Cases — Giao thức DSAd (`recovery_spec.md`)
 
-Tài liệu mô tả chi tiết cách **phát hiện, cô lập và tự động phục hồi** cho toàn bộ các tình huống lỗi (lỗi khung, bit slip, mất ACK, lỗi đổi baud rate, thả nối/đứt dây giữa chừng, contact bounce, false wake, boot race, watchdog) trong giao thức **DSAd (Data Strobe Adaptive Transfer protocol)** 2 dây bán song công trên **ESP32-WROOM-32** — đã đồng bộ các cải tiến **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md).
+Tài liệu mô tả chi tiết cách **phát hiện, cô lập và tự động phục hồi** cho toàn bộ các tình huống lỗi (lỗi khung, bit slip, mất ACK, lỗi đổi baud rate, thả nối/đứt dây giữa chừng, contact bounce, false wake, boot race, watchdog) trong giao thức **DSAd (Data Strobe Adaptive Transfer protocol)** 2 dây bán song công trên **ESP32-WROOM-32** — đã đồng bộ các cải tiến **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](design_review.md).
 
 Tài liệu liên quan:
-- Thiết kế tổng thể: [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)
-- Đặc tả 8 module code: [protocol_spec_modules.md](file:///c:/workspace/project_tf_protocol/docs/protocol_spec_modules.md)
-- Quy tắc an toàn điện & GPIO: [safety_rule.md](file:///c:/workspace/project_tf_protocol/docs/safety_rule.md)
-- Cơ chế đo lường: [co_che_do_luong.md](file:///c:/workspace/project_tf_protocol/docs/co_che_do_luong.md)
-- Nhật ký rà soát: [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md)
+- Thiết kế tổng thể: [protocol_design.md](protocol_design.md)
+- Đặc tả 8 module code: [protocol_spec_modules.md](protocol_spec_modules.md)
+- Quy tắc an toàn điện & GPIO: [safety_rule.md](safety_rule.md)
+- Cơ chế đo lường: [co_che_do_luong.md](co_che_do_luong.md)
+- Nhật ký rà soát: [design_review.md](design_review.md)
 
 ---
 

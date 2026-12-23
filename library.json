@@ -1,0 +1,22 @@
+{
+  "name": "DSAd",
+  "version": "1.0.0",
+  "description": "DSAd (Data Strobe Adaptive Transfer protocol) — 2-wire half-duplex Pure Data-Strobe GPIO communication library for ESP32 and ESP8266.",
+  "keywords": ["esp32", "esp32-c3", "esp8266", "data-strobe", "gpio", "protocol", "half-duplex"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/someunknownguythere/DSAd.git"
+  },
+  "frameworks": ["espidf", "arduino"],
+  "platforms": ["espressif32", "espressif8266"],
+  "headers": ["ds_proto.h", "ds_tx.h", "ds_rx.h", "ds_diag.h", "ds_types.h"],
+  "build": {
+    "includeDir": "components/ds_proto/include",
+    "srcDir": "components/ds_proto/src",
+    "flags": [
+      "-Icomponents/ds_proto/include",
+      "-Icomponents/ds_proto/src",
+      "-Icomponents/ds_proto/src/hal"
+    ]
+  }
+}
