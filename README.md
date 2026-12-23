@@ -1,4 +1,4 @@
-# DSAd — Data Strobe Adaptive Transfer Protocol (`project_tf_protocol`)
+# DSAd — Data Strobe Adaptive Transfer Protocol
 
 Thư viện IP C11 (`components/ds_proto/`) và firmware triển khai giao thức truyền thông **DSAd (*Data Strobe Adaptive Transfer protocol*)** — giao thức nối tiếp **2 dây bán song công** sử dụng mã hóa Pure Data-Strobe (D-S), thiết kế theo mô hình driver khả chuyển cho **ESP32 (mọi revision), ESP32-S2/S3/C3/C6 và ESP8266**.
 
