@@ -1,4 +1,4 @@
-# Rà soát thiết kế giao thức DSAd (Data Strobe Adaptive) — Điểm rút gọn & cải thiện
+# Rà soát thiết kế giao thức DSAd (Data Strobe Adaptive Transfer) — Điểm rút gọn & cải thiện
 
 - **Ngày rà soát**: 2026-12-21
 - **Phạm vi đối chiếu**:

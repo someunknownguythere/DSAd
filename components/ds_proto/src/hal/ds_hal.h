@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_hal.h
  * @brief Giao diện Lớp Trừu Tượng Phần Cứng (HAL) độc lập nền tảng cho `ds_proto`.

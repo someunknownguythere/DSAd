@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_rx.c
  * @brief Máy trạng thái nhận (Rx FSM) theo giao thức Stop-and-Wait ARQ của ds_proto.

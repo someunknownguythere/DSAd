@@ -1,6 +1,6 @@
 # Đặc tả Cơ chế Phục hồi & Xử lý Edge Cases — Giao thức DSAd (`recovery_spec.md`)
 
-Tài liệu mô tả chi tiết cách **phát hiện, cô lập và tự động phục hồi** cho toàn bộ các tình huống lỗi (lỗi khung, bit slip, mất ACK, lỗi đổi baud rate, thả nối/đứt dây giữa chừng, contact bounce, false wake, boot race, watchdog) trong giao thức **DSAd (Data Strobe Adaptive protocol)** 2 dây bán song công trên **ESP32-WROOM-32** — đã đồng bộ các cải tiến **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md).
+Tài liệu mô tả chi tiết cách **phát hiện, cô lập và tự động phục hồi** cho toàn bộ các tình huống lỗi (lỗi khung, bit slip, mất ACK, lỗi đổi baud rate, thả nối/đứt dây giữa chừng, contact bounce, false wake, boot race, watchdog) trong giao thức **DSAd (Data Strobe Adaptive Transfer protocol)** 2 dây bán song công trên **ESP32-WROOM-32** — đã đồng bộ các cải tiến **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md).
 
 Tài liệu liên quan:
 - Thiết kế tổng thể: [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md)

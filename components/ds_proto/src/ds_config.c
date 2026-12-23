@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_config.c
  * @brief Bảng cấu hình 12 mức tốc độ vật lý, quy đổi chu kỳ CPU động và kiểm chứng bất biến thời gian.

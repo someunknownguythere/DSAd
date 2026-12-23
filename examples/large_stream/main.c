@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /*
  * Ví dụ 4: Truyền luồng dữ liệu lớn 16 KB không tốn RAM (Streaming + Goodput/PDR).
  *

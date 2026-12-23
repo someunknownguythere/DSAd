@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /*
  * Ví dụ 5: Giao tiếp bán song công 2 chiều (Half-Duplex Request <-> Reply)
  *          trên cùng 1 cặp dây D/S.

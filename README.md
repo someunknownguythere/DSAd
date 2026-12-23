@@ -1,6 +1,6 @@
-# DSAd — Data Strobe Adaptive Protocol (`project_tf_protocol`)
+# DSAd — Data Strobe Adaptive Transfer Protocol (`project_tf_protocol`)
 
-Thư viện IP C11 (`components/ds_proto/`) và firmware triển khai giao thức truyền thông **DSAd (*Data Strobe Adaptive protocol*)** — giao thức nối tiếp **2 dây bán song công** sử dụng mã hóa Pure Data-Strobe (D-S) trực tiếp trên chân GPIO (không dùng UART/SPI/I2C/I2S, không dùng IC hay điện trở kéo ngoài), thiết kế theo mô hình driver khả chuyển cho **ESP32 (mọi revision), ESP32-S2/S3/C3/C6 và ESP8266**.
+Thư viện IP C11 (`components/ds_proto/`) và firmware triển khai giao thức truyền thông **DSAd (*Data Strobe Adaptive Transfer protocol*)** — giao thức nối tiếp **2 dây bán song công** sử dụng mã hóa Pure Data-Strobe (D-S) trực tiếp trên chân GPIO (không dùng UART/SPI/I2C/I2S, không dùng IC hay điện trở kéo ngoài), thiết kế theo mô hình driver khả chuyển cho **ESP32 (mọi revision), ESP32-S2/S3/C3/C6 và ESP8266**.
 
 > **Tài liệu chính (đọc trước):** Sổ tay đặc tả tổng thể chuẩn NXP UM10204 gồm 16 trang và 8 sơ đồ vector SVG — **[UM_DS_PROTO.pdf](docs_pdf/UM_DS_PROTO.pdf)** ([bản Markdown](docs/UM_DS_PROTO.md)).
 

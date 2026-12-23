@@ -1,4 +1,4 @@
-# Đặc tả Tổng thể Giao thức DSAd — Data Strobe Adaptive Protocol (`ds_proto`)
+# Đặc tả Tổng thể Giao thức DSAd — Data Strobe Adaptive Transfer Protocol (`ds_proto`)
 
 > **Phiên bản:** 1.0 (đồng bộ hoàn toàn với mã nguồn đã kiểm chứng trong `components/ds_proto/`, đã áp dụng toàn bộ cải tiến `A1–A4, B1, B2, B4, B5, C1, C4, D`).  
 > **Phạm vi:** Tài liệu hợp nhất duy nhất mô tả từ tầng vật lý, cấu trúc khung, toàn bộ tham số định thời & bất biến toán học, thuật toán thích nghi, máy trạng thái, **18 kịch bản truyền & phục hồi**, đo lường Goodput/PDR, hướng dẫn sử dụng (`Wire.h`-style & Driver API) và tham chiếu mã lỗi.

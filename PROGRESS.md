@@ -1,4 +1,4 @@
-# Progress Checkpoint — DSAd (Data Strobe Adaptive Protocol)
+# Progress Checkpoint — DSAd (Data Strobe Adaptive Transfer Protocol)
 
 Last updated: 2026-12-21 (final verified checkpoint by `fw-app`)
 

@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_adapt.h
  * @brief Giao diện thuật toán điều chỉnh tốc độ liên kết thích nghi 3 vùng trễ (3-zone hysteresis).

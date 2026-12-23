@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_diag.c
  * @brief Triển khai bộ đệm vòng chẩn đoán 256 phần tử trong RAM và các hàm chuyển chuỗi/định dạng.

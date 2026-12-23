@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_proto.h
  * @brief Giao diện mặt tiền (Facade API) mức cao kiểu `Wire.h` cho giao thức `ds_proto`.
