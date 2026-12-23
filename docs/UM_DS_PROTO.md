@@ -1,4 +1,4 @@
-# UM-DSAD — Đặc tả Giao thức & Sổ tay Người dùng DSAd (Data Strobe Adaptive Protocol)
+# UM-DSAD — Đặc tả Giao thức & Sổ tay Người dùng DSAd (Data Strobe Adaptive Transfer Protocol)
 
 **Phiên bản:** Rev. 1.0 — 23/12/2026  
 **Loại tài liệu:** Đặc tả giao thức & Sổ tay triển khai (Specification and User Manual — tham chiếu cấu trúc NXP UM10204)
@@ -10,8 +10,8 @@
 | Trường | Nội dung |
 | :--- | :--- |
 | **Mã tài liệu** | `UM-DSAD` |
-| **Từ khóa (Keywords)** | DSAd, Data Strobe Adaptive protocol, Pure Data-Strobe, 2-wire, Half-Duplex, Stop-and-Wait, Adaptive Rate, Majority Vote, GPIO bit-banging, ESP32, ESP32-C3, ESP8266, `ds_proto`, `DSWire` |
-| **Tóm tắt (Abstract)** | Tài liệu đặc tả đầy đủ giao thức truyền thông nối tiếp 2 dây bán song công **DSAd (Data Strobe Adaptive protocol)** hoạt động trực tiếp trên chân GPIO (không dùng UART/SPI/I2C/I2S, không dùng IC ngoài). Giao thức tự đồng bộ từng bit (`1 bit / transition`, không bảng tra LUT), tự thích nghi 12 bậc tốc độ (`RATE 0..11`, từ `25 kbps` đến `1.67 Mbps` thô) với kích thước payload động (`16 / 32 / 64 byte`), bảo vệ toàn vẹn dữ liệu bằng `CRC-16-CCITT`, `CRC-8-AUTOSAR` và `CRC-32 IEEE`, đồng thời hỗ trợ phục hồi tự động cho mọi tình huống lỗi khung, lệch tốc độ và đứt/đổi dây nóng. |
+| **Từ khóa (Keywords)** | DSAd, Data Strobe Adaptive Transfer protocol, Pure Data-Strobe, 2-wire, Half-Duplex, Stop-and-Wait, Adaptive Rate, Majority Vote, GPIO bit-banging, ESP32, ESP32-C3, ESP8266, `ds_proto`, `DSWire` |
+| **Tóm tắt (Abstract)** | Tài liệu đặc tả đầy đủ giao thức truyền thông nối tiếp 2 dây bán song công **DSAd (Data Strobe Adaptive Transfer protocol)** hoạt động trực tiếp trên chân GPIO (không dùng UART/SPI/I2C/I2S, không dùng IC ngoài). Giao thức tự đồng bộ từng bit (`1 bit / transition`, không bảng tra LUT), tự thích nghi 12 bậc tốc độ (`RATE 0..11`, từ `25 kbps` đến `1.67 Mbps` thô) với kích thước payload động (`16 / 32 / 64 byte`), bảo vệ toàn vẹn dữ liệu bằng `CRC-16-CCITT`, `CRC-8-AUTOSAR` và `CRC-32 IEEE`, đồng thời hỗ trợ phục hồi tự động cho mọi tình huống lỗi khung, lệch tốc độ và đứt/đổi dây nóng. |
 
 ### Table 1. Lịch sử sửa đổi (Revision History)
 

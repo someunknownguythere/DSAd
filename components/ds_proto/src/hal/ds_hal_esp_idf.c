@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_hal_esp_idf.c
  * @brief Lớp trừu tượng phần cứng (HAL) cho họ chip ESP32 trên ESP-IDF (ESP32, S2, S3, C3, C6).

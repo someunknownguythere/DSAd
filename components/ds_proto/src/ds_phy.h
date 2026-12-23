@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_phy.h
  * @brief Giao diện lớp vật lý (PHY) cho giao thức 2 dây Pure Data-Strobe (D/S).

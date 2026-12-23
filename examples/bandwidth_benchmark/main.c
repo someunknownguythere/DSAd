@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /*
  * Ví dụ 7: Đo băng thông & tỷ lệ mất gói lặp lại N lần (Bandwidth Benchmark).
  *

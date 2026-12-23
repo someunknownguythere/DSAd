@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_hal_esp8266.c
  * @brief Lớp trừu tượng phần cứng (HAL) cho chip ESP8266 (nhân Xtensa LX106, không có RTOS đa nhân).

@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_types.h
  * @brief Các kiểu dữ liệu, hằng số, mã lỗi và cấu trúc thống kê dùng chung toàn thư viện `ds_proto`.

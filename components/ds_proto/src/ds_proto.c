@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_proto.c
  * @brief Triển khai lớp mặt tiền (Facade API) bán song công `ds_link_t` với cơ chế chuyển đổi Tx/Rx lười.

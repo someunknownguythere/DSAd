@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_frame.c
  * @brief Triển khai đóng gói/giải mã mức bit cho các khung DATA, CTRL, ACK và tính `CH_QUALITY`.

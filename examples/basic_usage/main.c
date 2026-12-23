@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /*
  * Ví dụ 1: Sử dụng tối giản kiểu Wire.h thông qua lớp facade `ds_proto.h`
  *          (1 dòng gửi `ds_send_str()`, 1 dòng nghe `ds_receive()`).

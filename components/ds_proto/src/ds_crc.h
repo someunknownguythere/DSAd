@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_crc.h
  * @brief Giao diện tính toán mã kiểm tra toàn vẹn CRC-16-CCITT, CRC-8-AUTOSAR và IEEE CRC-32.

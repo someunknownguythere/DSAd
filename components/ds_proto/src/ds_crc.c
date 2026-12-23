@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_crc.c
  * @brief Triển khai tính CRC-16-CCITT, CRC-8-AUTOSAR bằng bảng tra cứu (LUT) trong RAM và CRC-32 qua HAL.

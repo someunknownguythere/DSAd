@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_config_priv.h
  * @brief Các hằng số thời gian nội bộ và giao diện tra cứu bảng cấu hình tốc độ (RATE 0..11).

@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /*
  * Ví dụ 3: Truyền dữ liệu nhị phân / struct cảm biến qua lớp facade `ds_proto.h`.
  *

@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_diag.h
  * @brief Hệ thống ghi vết chẩn đoán trong RAM (ring buffer) và định dạng chuỗi thống kê.

@@ -1,4 +1,4 @@
-/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_frame.h
  * @brief Định dạng bit-level và API đóng gói/giải mã khung DATA, CTRL và ACK của giao thức `ds_proto`.
