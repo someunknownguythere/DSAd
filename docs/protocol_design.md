@@ -1,4 +1,4 @@
-# Đặc tả Thiết kế Giao thức Truyền thông 2 Dây (Pure Data-Strobe)
+# Đặc tả Thiết kế Giao thức DSAd — Data Strobe Adaptive Protocol (2 Dây)
 
 Tài liệu đặc tả chi tiết kiến trúc **Pure Data-Strobe (D-S — chuẩn SpaceWire / IEEE 1355)** trên 2 dây bán song công **`D` (Data)** và **`S` (Strobe)**, đã cập nhật các cải tiến từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md) (`A1–A4, B1, B2, B4, B5, C1, C4, D`). *(Các mục `B3, C2, C3` giữ nguyên chờ sau thực nghiệm Stage 2.)*
 

@@ -1,4 +1,4 @@
-# Cơ chế đo lường kết quả (Throughput & Packet Drop Rate)
+# Cơ chế đo lường kết quả DSAd (Throughput & Packet Drop Rate)
 
 ## 1. Nguyên tắc chung & Bối cảnh
 

@@ -1,3 +1,24 @@
+/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/**
+ * @file ds_tx.c
+ * @brief Máy trạng thái truyền (Tx FSM) theo giao thức Stop-and-Wait ARQ của ds_proto.
+ *
+ * Luồng hoạt động chính của một phiên truyền:
+ * 1. `TX_STATE_WAKE_SYNC`: phát xung Wake + khung `CTRL_SYNC` ở tốc độ nền `RATE 0`,
+ *    chờ `DS_ATYPE_CTRL_ACK` (hoặc `DS_ATYPE_DONE` nếu phiên đã hoàn tất ở Rx).
+ *    Khi hồi phục về `RATE 0`, áp dụng quy tắc C1 để cắt lại lát payload (`re-slice`)
+ *    dựa trên `ack_seq` từ Rx.
+ * 2. `TX_STATE_SEND_DATA` -> `TX_STATE_WAIT_ACK`: phát từng khung dữ liệu ở tốc độ `r_old`,
+ *    đề xuất tốc độ mới `r_send_hdr` trong header (trừ khi retry hoặc `DATA_EOF` bị khóa tốc độ).
+ *    Chờ ACK trên đúng tốc độ `r_send_hdr`.
+ * 3. `TX_STATE_RETRY_WAIT`: khi mất/lỗi ACK, chờ `1700 µs` (giữ tốc độ) hoặc `2600 µs`
+ *    (vừa chuyển tốc độ) tính từ `t_data_end_us` trước khi phát lại.
+ * 4. `TX_STATE_RECOVER_BASE`: nếu vượt quá `DS_MAX_RETRIES`, nghỉ `65 ms` (`DS_T_TX_RE_WAKE_DELAY_MS`)
+ *    để Rx kịp fallback về `RATE 0`, sau đó quay lại `TX_STATE_WAKE_SYNC`.
+ *    Nếu đồng bộ quá `3000 ms` (`DS_T_TX_SESSION_ABORT_MS`) -> hủy phiên với `DS_ERR_LINK_LOST`.
+ * 5. `TX_STATE_DONE`: sau ACK cuối cùng của `DATA_EOF`, phát khung `CTRL_STATS` ở `R_old`
+ *    chứa tổng số khung đã phát và CRC-32 toàn phiên.
+ */
 #include "ds_tx.h"
 
 #include <stdlib.h>
@@ -10,19 +31,22 @@
 #include "ds_hal.h"
 #include "ds_phy.h"
 
+/** Ngữ cảnh nội bộ của một thực thể Tx (handle). */
 typedef struct ds_tx_ctx_s {
-    ds_hal_port_t  port;
-    ds_tx_config_t cfg;
-    ds_adapt_ctx_t adapt;
-    ds_trace_buf_t trace;
-    uint8_t        max_rate;
+    ds_hal_port_t  port;      /* Cổng phần cứng HAL (chân D, S và trạng thái bus) */
+    ds_tx_config_t cfg;       /* Cấu hình phiên truyền do ứng dụng cung cấp */
+    ds_adapt_ctx_t adapt;     /* Bộ điều khiển thích ứng tốc độ (Rate Adaptation) */
+    ds_trace_buf_t trace;     /* Bộ đệm nhật ký chẩn đoán sự kiện */
+    uint8_t        max_rate;  /* Tốc độ tối đa sau khi kẹp theo năng lực HAL */
 } ds_tx_ctx_t;
 
+/* Ghi một bản ghi chẩn đoán (trace) kèm dấu thời gian hiện tại. */
 static void tx_log(ds_tx_ctx_t *ctx, uint8_t ev, uint8_t rate_id,
                    uint8_t seq, ds_err_t err, uint8_t quality, uint32_t info) {
     ds_diag_log(&ctx->trace, ds_hal_time_us(), ev, rate_id, seq, err, quality, info);
 }
 
+/* Chờ nhận và giải nén khung ACK cố định (DS_ACK_BYTES) trên tốc độ `rx_rate`. */
 static ds_err_t tx_wait_ack(ds_tx_ctx_t *ctx, uint8_t rx_rate,
                             ds_ack_frame_t *ack_out) {
     uint8_t raw[DS_ACK_BYTES];
@@ -38,11 +62,14 @@ static ds_err_t tx_wait_ack(ds_tx_ctx_t *ctx, uint8_t rx_rate,
     return ds_frame_unpack_ack(raw, out_len, ack_out);
 }
 
+/* Thực hiện chu trình Wake + CTRL_SYNC lặp lại ở RATE 0 cho đến khi nhận CTRL_ACK/DONE
+ * hoặc hết hạn DS_T_TX_SESSION_ABORT_MS (3000 ms) -> trả về DS_ERR_LINK_LOST. */
 static ds_err_t tx_do_wake_sync(ds_tx_ctx_t *ctx, uint8_t session_id,
                                 uint8_t pattern_id, uint8_t tx_seq,
                                 uint32_t total_bytes, bool is_recovery,
                                 ds_ack_frame_t *ack_out,
                                 ds_tx_stats_t *stats) {
+    /* Hạn chót 3000 ms để hủy phiên nếu mất liên kết hoàn toàn. */
     const int64_t abort_deadline_us =
         ds_hal_time_us() + (int64_t)DS_T_TX_SESSION_ABORT_MS * 1000LL;
 
@@ -77,9 +104,12 @@ static ds_err_t tx_do_wake_sync(ds_tx_ctx_t *ctx, uint8_t session_id,
         }
 
         if (err == DS_OK) {
+            /* Trường hợp Rx đã kết thúc phiên trước đó (mất ACK của DATA_EOF):
+             * Rx phản hồi DS_ATYPE_DONE -> thoát thành công ngay. */
             if (ack_out->atype == DS_ATYPE_DONE) {
                 return DS_OK;
             }
+            /* Đồng bộ thành công khi nhận CTRL_ACK đúng echo tốc độ nền RATE 0. */
             if (ack_out->atype == DS_ATYPE_CTRL_ACK &&
                 ack_out->cur_rate_echo == DS_BASE_RATE_ID) {
                 return DS_OK;
@@ -95,6 +125,8 @@ static ds_err_t tx_do_wake_sync(ds_tx_ctx_t *ctx, uint8_t session_id,
     return DS_ERR_LINK_LOST;
 }
 
+/* Gửi khung thống kê CTRL_STATS sau khi nhận ACK của DATA_EOF.
+ * Khung được gửi ở đúng tốc độ R_old mà Rx đang nghe trong giai đoạn EOF_LINGER. */
 static void tx_send_ctrl_stats(ds_tx_ctx_t *ctx, uint8_t rate_id,
                                uint8_t tx_seq, const ds_tx_stats_t *stats) {
     ds_ctrl_stats_t cs = {
@@ -117,6 +149,7 @@ static void tx_send_ctrl_stats(ds_tx_ctx_t *ctx, uint8_t rate_id,
     tx_log(ctx, DS_EV_TX_STATS, rate_id, tx_seq, DS_OK, 0U, stats->total_tx_frames);
 }
 
+/* Nạp dữ liệu payload cho lát hiện tại từ bộ đệm phẳng hoặc callback streaming. */
 static void tx_fill_chunk(ds_tx_ctx_t *ctx, const uint8_t *src_buf,
                           uint32_t offset, uint8_t *dst, size_t len) {
     if (len == 0U) {
@@ -131,6 +164,7 @@ static void tx_fill_chunk(ds_tx_ctx_t *ctx, const uint8_t *src_buf,
     }
 }
 
+/* Chờ phần thời gian còn lại tính từ mốc `t_origin_us` đến đủ `target_us`. */
 static void tx_wait_remaining_us(int64_t t_origin_us, uint32_t target_us) {
     int64_t elapsed = ds_hal_time_us() - t_origin_us;
     if (elapsed < (int64_t)target_us) {
@@ -138,6 +172,7 @@ static void tx_wait_remaining_us(int64_t t_origin_us, uint32_t target_us) {
     }
 }
 
+/* Chạy toàn bộ máy trạng thái Stop-and-Wait cho một phiên truyền. */
 static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                                uint8_t pattern_id, const uint8_t *src_buf,
                                uint32_t total_bytes, ds_tx_stats_t *out_stats) {
@@ -148,7 +183,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
     ds_diag_reset(&ctx->trace, ds_hal_time_us());
     ds_adapt_on_link_reset(&ctx->adapt);
 
-    /* Ensure fixed mode starts cleanly via BASE sync, then switches if needed. */
+    /* Luôn bắt đầu sạch bằng đồng bộ ở tốc độ nền RATE 0, sau đó mới chuyển tốc độ nếu cần. */
     uint8_t state = TX_STATE_WAKE_SYNC;
     uint8_t tx_seq = 0U;
     uint32_t offset = 0U;
@@ -175,12 +210,18 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 tx_log(ctx, DS_EV_ERR, DS_BASE_RATE_ID, tx_seq, result, 0U, offset);
                 goto cleanup;
             }
+            /* Rx báo phiên này đã kết thúc (mất ACK ở khung cuối trước đó) -> chuyển sang DONE. */
             if (sync_ack.atype == DS_ATYPE_DONE) {
                 state = TX_STATE_DONE;
                 continue;
             }
 
-            /* C1: safe re-slice on RATE 0 recovery using Rx expected_seq. */
+            /* Quy tắc C1: cắt lại lát payload an toàn khi hồi phục về RATE 0 dựa trên `ack_seq`
+             * (chính là `expected_seq` của Rx):
+             * - Nếu `sync_ack.ack_seq != tx_seq`: khung trước đó thực ra Rx ĐÃ nhận thành công
+             *   nhưng bị mất ACK -> cập nhật CRC-32, tịnh tiến `offset` và đảo `tx_seq`.
+             * - Nếu `sync_ack.ack_seq == tx_seq`: Rx chưa nhận được lát trước -> hủy lát cũ để
+             *   cắt lại từ `offset` với giới hạn `max_payload = 16 B` của RATE 0. */
             if (is_recovery && have_slice && sync_ack.ack_seq != tx_seq) {
                 stats.global_crc32 = ds_crc32_update(stats.global_crc32,
                                                      payload_buf, last_len);
@@ -189,7 +230,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 have_slice = false;
                 last_len = 0U;
             } else if (is_recovery && have_slice) {
-                /* Re-slice from offset using RATE 0 max_payload (16 B). */
+                /* Hủy lát cũ (có thể > 16 B ở tốc độ cao) để cắt lại đúng chuẩn RATE 0 (16 B). */
                 have_slice = false;
                 last_len = 0U;
             }
@@ -207,6 +248,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             ds_hal_delay_us(ds_config_guard_tx_us(DS_BASE_RATE_ID));
             state = TX_STATE_SEND_DATA;
         } else if (state == TX_STATE_SEND_DATA) {
+            /* Cắt lát dữ liệu mới nếu chưa có lát đang chờ ACK (tránh thay đổi nội dung khi retry). */
             if (!have_slice) {
                 uint32_t rem = (offset <= total_bytes) ? (total_bytes - offset) : 0U;
                 uint8_t max_pl = ds_config_max_payload(r_old);
@@ -217,9 +259,9 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
 
             is_eof = ((offset + (uint32_t)last_len) >= total_bytes);
             if (retry_cnt > 0U) {
-                r_send_hdr = r_old; /* Case A1/B1: retry stays on R_old */
+                r_send_hdr = r_old; /* Trường hợp A1/B1: phát lại luôn giữ nguyên tốc độ R_old */
             } else if (is_eof) {
-                r_send_hdr = r_old; /* Rule: no rate switch on DATA_EOF */
+                r_send_hdr = r_old; /* Khóa tốc độ trên DATA_EOF: không chuyển rate ở khung cuối */
             } else {
                 r_send_hdr = ctx->adapt.next_rate;
             }
@@ -239,6 +281,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             size_t raw_len = ds_frame_pack_data(&frame, raw_buf);
             tx_log(ctx, DS_EV_TX_SEND, r_old, tx_seq, DS_OK, r_send_hdr, offset);
 
+            /* Luôn phát khung DATA ở tốc độ `r_old` hiện hành; tốc độ mới `r_send_hdr` chỉ có hiệu lực từ ACK kế tiếp. */
             ds_err_t perr = ds_phy_send_raw(&ctx->port, raw_buf, raw_len,
                                             r_old, &t_data_end_us);
             stats.total_tx_frames++;
@@ -255,6 +298,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
         } else if (state == TX_STATE_WAIT_ACK) {
             ds_ack_frame_t ack;
             memset(&ack, 0, sizeof(ack));
+            /* Lắng nghe ACK trên tốc độ `r_send_hdr` (nếu đổi tốc độ, Rx sẽ phản hồi ACK ở tốc độ mới). */
             ds_err_t aerr = tx_wait_ack(ctx, r_send_hdr, &ack);
             if (aerr == DS_OK &&
                 (ack.atype != DS_ATYPE_ACK ||
@@ -264,6 +308,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             }
 
             if (aerr == DS_OK) {
+                /* ACK hợp lệ: chốt tốc độ `r_send_hdr`, cộng dồn CRC-32 và chuyển sang lát tiếp theo. */
                 ds_adapt_on_rate_commit(&ctx->adapt, r_send_hdr);
                 r_old = r_send_hdr;
                 stats.global_crc32 = ds_crc32_update(stats.global_crc32,
@@ -274,8 +319,10 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 last_len = 0U;
                 retry_cnt = 0U;
 
+                /* Cập nhật bộ thích ứng tốc độ theo chất lượng kênh báo về trong ACK. */
                 (void)ds_adapt_on_ack(&ctx->adapt, ack.glitch_warn, ack.err_ratio_pct);
                 if (pending_downgrade) {
+                    /* Nếu gói này từng bị timeout trên cùng tốc độ trước đó, chủ động hạ 1 bậc cho gói kế tiếp. */
                     if (ctx->adapt.fixed_mode == 0U && r_old > DS_BASE_RATE_ID) {
                         ctx->adapt.next_rate = (uint8_t)(r_old - 1U);
                     }
@@ -294,8 +341,10 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             } else {
                 stats.ack_timeouts++;
                 if (was_switch) {
+                    /* Thử chuyển tốc độ thất bại -> báo bộ thích ứng hủy tăng tốc / hạ tốc. */
                     (void)ds_adapt_on_timeout(&ctx->adapt);
                 } else {
+                    /* Lỗi trên cùng tốc độ: đánh dấu hạ tốc sau khi gói hiện tại được ACK, đồng thời đặt cooldown. */
                     pending_downgrade = true;
                     ctx->adapt.good_streak = 0U;
                     ctx->adapt.cooldown_cnt = DS_ADAPT_COOLDOWN;
@@ -306,6 +355,9 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             }
         } else if (state == TX_STATE_RETRY_WAIT) {
             if (retry_cnt <= DS_MAX_RETRIES) {
+                /* Thời gian chờ phát lại tính từ `t_data_end_us`:
+                 * - 2600 µs (DS_T_TX_RETRY_WAIT_SWITCH_US) khi vừa thử chuyển tốc độ (đợi Rx auto-revert 800 µs).
+                 * - 1700 µs (DS_T_TX_RETRY_WAIT_SAME_US) khi giữ nguyên tốc độ. */
                 uint32_t wait_us = was_switch ? DS_T_TX_RETRY_WAIT_SWITCH_US
                                               : DS_T_TX_RETRY_WAIT_SAME_US;
                 tx_log(ctx, DS_EV_TX_RETRY, r_old, tx_seq, DS_OK, retry_cnt, wait_us);
@@ -315,6 +367,8 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 state = TX_STATE_RECOVER_BASE;
             }
         } else if (state == TX_STATE_RECOVER_BASE) {
+            /* Hết số lần phát lại cho phép: nghỉ 65 ms (DS_T_TX_RE_WAKE_DELAY_MS) để Rx vượt ngưỡng
+             * fallback 50 ms về RATE 0, rồi đặt lại thích ứng tốc độ và phát lại Wake + CTRL_SYNC. */
             stats.link_recoveries++;
             tx_log(ctx, DS_EV_TX_RECOVER, r_old, tx_seq, DS_ERR_MAX_RETRIES, 0U, offset);
             ds_hal_sleep_ms(DS_T_TX_RE_WAKE_DELAY_MS);
@@ -324,6 +378,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             retry_cnt = 0U;
             state = TX_STATE_WAKE_SYNC;
         } else if (state == TX_STATE_DONE) {
+            /* Phát khung CTRL_STATS ở R_old ngay sau ACK cuối để Rx đối chiếu tổng khung & CRC-32. */
             tx_send_ctrl_stats(ctx, r_old, tx_seq, &stats);
             tx_log(ctx, DS_EV_TX_DONE, r_old, tx_seq, DS_OK, 0U, offset);
             state = TX_STATE_IDLE;
@@ -331,6 +386,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
     }
 
 cleanup:
+    /* Luôn nhả bus về trạng thái an toàn INPUT + PULL-UP khi kết thúc hoặc gặp lỗi phiên. */
     ds_hal_bus_release(&ctx->port);
     if (out_stats != NULL) {
         *out_stats = stats;
@@ -338,6 +394,7 @@ cleanup:
     return result;
 }
 
+/* Khởi tạo handle Tx: cấu hình bảng tốc độ theo tần số CPU, CRC, cổng HAL và bộ thích ứng tốc độ. */
 ds_err_t ds_tx_init(const ds_tx_config_t *cfg, ds_tx_handle_t *out_handle) {
     if (cfg == NULL || out_handle == NULL) {
         return DS_ERR_ARG;
@@ -368,6 +425,7 @@ ds_err_t ds_tx_init(const ds_tx_config_t *cfg, ds_tx_handle_t *out_handle) {
     return DS_OK;
 }
 
+/* Giải phóng cổng HAL và bộ nhớ của handle Tx. */
 ds_err_t ds_tx_deinit(ds_tx_handle_t handle) {
     if (handle == NULL) {
         return DS_ERR_ARG;
@@ -377,6 +435,7 @@ ds_err_t ds_tx_deinit(ds_tx_handle_t handle) {
     return DS_OK;
 }
 
+/* Cập nhật cấu hình chế độ tốc độ (cố định hoặc thích ứng) giữa các phiên truyền. */
 ds_err_t ds_tx_set_rate_cfg(ds_tx_handle_t handle, uint8_t fixed_rate_mode,
                             uint8_t fixed_rate_id, uint8_t max_rate_id) {
     if (handle == NULL) {
@@ -391,6 +450,7 @@ ds_err_t ds_tx_set_rate_cfg(ds_tx_handle_t handle, uint8_t fixed_rate_mode,
     return DS_OK;
 }
 
+/* Truyền một luồng dữ liệu có tổng kích thước `total_bytes` lấy qua `fill_payload_cb`. */
 ds_err_t ds_tx_send_stream(ds_tx_handle_t handle, uint8_t session_id,
                            uint8_t pattern_id, uint32_t total_bytes,
                            ds_tx_stats_t *out_stats) {
@@ -403,6 +463,7 @@ ds_err_t ds_tx_send_stream(ds_tx_handle_t handle, uint8_t session_id,
     return tx_run_session(handle, session_id, pattern_id, NULL, total_bytes, out_stats);
 }
 
+/* Truyền một vùng đệm liên tiếp trong RAM (`buf`, độ dài `len`). */
 ds_err_t ds_tx_send_buf(ds_tx_handle_t handle, uint8_t session_id,
                         const uint8_t *buf, size_t len,
                         ds_tx_stats_t *out_stats) {
@@ -412,6 +473,7 @@ ds_err_t ds_tx_send_buf(ds_tx_handle_t handle, uint8_t session_id,
     return tx_run_session(handle, session_id, 0U, buf, (uint32_t)len, out_stats);
 }
 
+/* Trả về con trỏ chỉ đọc tới bộ đệm trace sự kiện của lần truyền gần nhất. */
 const ds_trace_buf_t *ds_tx_get_trace(ds_tx_handle_t handle) {
     if (handle == NULL) {
         return NULL;

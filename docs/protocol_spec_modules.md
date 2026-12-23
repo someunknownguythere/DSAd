@@ -1,4 +1,4 @@
-# Đặc tả Module Kỹ thuật — Thư viện `components/ds_proto/` (ESP-IDF)
+# Đặc tả Module Kỹ thuật DSAd — Thư viện `components/ds_proto/` (ESP-IDF)
 
 Tài liệu phân rã [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md) thành **8 module độc lập** theo kiến trúc thư viện driver chuẩn trong [coding_rule.md](file:///c:/workspace/project_tf_protocol/docs/coding_rule.md), kèm API contract, cấu trúc dữ liệu, bất biến an toàn (invariants), checklist bring-up 5 giai đoạn và bảng debug nhanh. Đã đồng bộ **`A1–A4, B1, B2, B4, B5, C1, C4, D`** từ [design_review.md](file:///c:/workspace/project_tf_protocol/docs/design_review.md). *(Các mục `B3, C2, C3` hoãn sau thực nghiệm Stage 2.)*
 

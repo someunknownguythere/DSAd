@@ -1,4 +1,4 @@
-# Safety Rules & Hardware/Electrical Edge Cases
+# Quy tắc An toàn Điện & Phần cứng — Giao thức DSAd (`safety_rule.md`)
 
 Tài liệu tổng hợp các rủi ro về điện học, giới hạn phần cứng ESP32, tranh chấp bus Half-Duplex và các quy tắc an toàn bắt buộc phải tuân thủ khi thiết kế và lập trình giao thức truyền thông 2 dây GPIO trực tiếp (không có linh kiện/điện trở bảo vệ ngoài).
 

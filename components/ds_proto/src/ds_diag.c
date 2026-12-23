@@ -1,3 +1,18 @@
+/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/**
+ * @file ds_diag.c
+ * @brief Triển khai bộ đệm vòng chẩn đoán 256 phần tử trong RAM và các hàm chuyển chuỗi/định dạng.
+ *
+ * Vai trò trong kiến trúc 4 tầng:
+ * - Thuộc Tầng 3 (Chẩn đoán & Ghi vết sự kiện).
+ * - Cơ chế bộ đệm vòng 256 slot (`DS_TRACE_CAPACITY = 256`):
+ *   + Ghi O(1) trực tiếp vào RAM (`DS_IRAM_ATTR`), tuyệt đối không gọi `printf` hay cấp phát động.
+ *   + Con trỏ `head` luôn trỏ tới slot ghi tiếp theo (quay vòng về 0 khi chạm 256).
+ *   + Khi chưa đầy (`count < 256`), dữ liệu hợp lệ nằm ở `[0 .. count-1]`.
+ *   + Khi đã đầy (`count == 256`), dữ liệu mới ghi đè phần tử cũ nhất tại `head`; do đó
+ *     để đọc `n` sự kiện gần nhất theo đúng thứ tự cũ -> mới, chỉ số bắt đầu là:
+ *     `start_idx = (head + (256 - n)) % 256`.
+ */
 #include "ds_diag.h"
 
 #include <stdio.h>
@@ -24,6 +39,12 @@ void ds_diag_reset(ds_trace_buf_t *buf, int64_t t_origin_us) {
     buf->t_origin_us = t_origin_us;
 }
 
+/*
+ * Ghi một bản ghi sự kiện 12 byte vào slot `events[head]` trong IRAM:
+ * - Tính thời gian tương đối `t_rel_us = max(0, now_us - t_origin_us)`.
+ * - Nén `seq` (1 bit cao) và `err` (7 bit thấp) vào chung một byte `seq_err`.
+ * - Tiến `head` theo modulo `DS_TRACE_CAPACITY` (256), tăng `count` đến tối đa 256 và luôn tăng `total_ev`.
+ */
 DS_IRAM_ATTR void ds_diag_log(ds_trace_buf_t *buf, int64_t now_us, uint8_t ev,
                               uint8_t rate_id, uint8_t seq, ds_err_t err,
                               uint8_t quality, uint32_t info) {
@@ -52,6 +73,11 @@ DS_IRAM_ATTR void ds_diag_log(ds_trace_buf_t *buf, int64_t now_us, uint8_t ev,
     buf->total_ev++;
 }
 
+/*
+ * Trích xuất `to_copy = min(count, max_items)` sự kiện gần nhất theo thứ tự thời gian tăng dần (cũ -> mới):
+ * - Nếu bộ đệm chưa vòng (`count < 256`): bắt đầu từ `count - to_copy`.
+ * - Nếu bộ đệm đã vòng (`count == 256`): `head` là vị trí cũ nhất, lùi `to_copy` từ `head` bằng phép cộng modulo 256.
+ */
 size_t ds_diag_snapshot(const ds_trace_buf_t *buf, ds_trace_event_t *out,
                         size_t max_items) {
     if (buf == NULL || out == NULL || max_items == 0U || buf->count == 0U) {
@@ -171,6 +197,10 @@ int ds_diag_format_event(const ds_trace_event_t *e, char *dst, size_t dst_size) 
                     (unsigned long)e->info);
 }
 
+/*
+ * Định dạng nối tiếp tối đa `n` sự kiện gần nhất thành văn bản nhiều dòng (phân tách bởi '\n').
+ * Luôn kiểm tra biên `dst_size` để tránh tràn bộ đệm và đảm bảo chuỗi kết thúc bằng '\0'.
+ */
 size_t ds_diag_format_trace(const ds_trace_buf_t *buf, char *dst,
                             size_t dst_size, size_t max_events) {
     if (buf == NULL || dst == NULL || dst_size == 0U) {

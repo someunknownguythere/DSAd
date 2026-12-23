@@ -1,4 +1,4 @@
-# Kế hoạch Kiểm thử & Hành vi Kỳ vọng (`test_plan.md`)
+# Kế hoạch Kiểm thử & Hành vi Kỳ vọng — Giao thức DSAd (`test_plan.md`)
 
 Tài liệu đặc tả **chiến lược kiểm thử toàn diện 7 tầng** (`ST → UT → MK → HW → AD → RC → BM/PT`) và **hành vi kỳ vọng định lượng (Expected Behavior & Pass/Fail Criteria)** cho thư viện **`components/ds_proto/`** và firmware **`main/`** trên **ESP32-WROOM-32**.
 

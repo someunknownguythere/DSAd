@@ -1,6 +1,6 @@
-# Hướng dẫn sử dụng & tích hợp thư viện `ds_proto`
+# Hướng dẫn sử dụng & tích hợp thư viện DSAd (`ds_proto`)
 
-Tài liệu này mô tả cấu trúc, API công khai, cách tích hợp (copy-paste ready) và cách port thư viện giao thức **Pure Data-Strobe 2 dây bán song công** (`components/ds_proto/`) sang các nền tảng vi điều khiển khác.
+Tài liệu này mô tả cấu trúc, API công khai, cách tích hợp (copy-paste ready) và cách port thư viện giao thức **DSAd (Data Strobe Adaptive protocol)** 2 dây bán song công (`components/ds_proto/`) sang các nền tảng vi điều khiển khác.
 
 Xem thêm các tài liệu thiết kế gốc:
 - [protocol_design.md](file:///c:/workspace/project_tf_protocol/docs/protocol_design.md) — Đặc tả giao thức & timing

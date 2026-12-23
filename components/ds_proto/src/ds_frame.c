@@ -1,3 +1,14 @@
+/* Giao thức DSAd — Data Strobe Adaptive protocol (thư viện ds_proto) */
+/**
+ * @file ds_frame.c
+ * @brief Triển khai đóng gói/giải mã mức bit cho các khung DATA, CTRL, ACK và tính `CH_QUALITY`.
+ *
+ * Vai trò trong kiến trúc 4 tầng:
+ * - Thuộc Tầng 3 (Framing Layer).
+ * - Thực hiện gom/tách các trường bit trong `HDR0`, `HDR1`, `ACTRL`, `CH_QUALITY` (A3/C4),
+ *   tính & đối chiếu CRC-16-CCITT (big-endian) / CRC-8-AUTOSAR, đồng thời cung cấp callback
+ *   `ds_frame_expected_len_cb()` để Tầng 2 (PHY) biết chính xác số byte cần thu ngay sau byte `HDR0`.
+ */
 #include "ds_frame.h"
 
 #include <string.h>
@@ -5,6 +16,7 @@
 #include "ds_config_priv.h"
 #include "ds_crc.h"
 
+/* Ghi giá trị uint32_t theo thứ tự byte little-endian (độc lập kiến trúc CPU). */
 static void ds_write_le32(uint8_t *dst, uint32_t v) {
     dst[0] = (uint8_t)(v & 0xFFU);
     dst[1] = (uint8_t)((v >> 8) & 0xFFU);
@@ -12,6 +24,7 @@ static void ds_write_le32(uint8_t *dst, uint32_t v) {
     dst[3] = (uint8_t)((v >> 24) & 0xFFU);
 }
 
+/* Đọc giá trị uint32_t theo thứ tự byte little-endian. */
 static uint32_t ds_read_le32(const uint8_t *src) {
     return ((uint32_t)src[0]) |
            ((uint32_t)src[1] << 8) |
@@ -19,6 +32,13 @@ static uint32_t ds_read_le32(const uint8_t *src) {
            ((uint32_t)src[3] << 24);
 }
 
+/*
+ * Đóng gói khung DATA/CTRL:
+ * - Byte 0 (`HDR0`): `[SEQ(1b) | LEN(7b)]`
+ * - Byte 1 (`HDR1`): `[TYPE(2b) | RETRY(1b) | RSVD=0(1b) | RATE_ID(4b)]`
+ * - Byte 2..(2+LEN-1): `PAYLOAD`
+ * - 2 byte cuối: `CRC-16-CCITT` tính trên `HDR0..PAYLOAD`, lưu theo thứ tự big-endian (MSB trước).
+ */
 size_t ds_frame_pack_data(const ds_data_frame_t *f, uint8_t out[DS_MAX_DATA_BYTES]) {
     if (f == NULL || out == NULL) {
         return 0U;
@@ -44,6 +64,15 @@ size_t ds_frame_pack_data(const ds_data_frame_t *f, uint8_t out[DS_MAX_DATA_BYTE
     return body_len + 2U;
 }
 
+/*
+ * Giải mã và xác thực khung DATA/CTRL theo thứ tự chặt chẽ:
+ * 1. Kiểm tra biên độ dài thô (`4 <= raw_len <= DS_MAX_DATA_BYTES`) và `LEN <= max_payload(rx_rate_id)`,
+ *    đồng thời kiểm tra `raw_len == 4 + LEN` để loại bỏ khung cụt hoặc dư byte.
+ * 2. Tính lại CRC-16-CCITT trên `(2 + LEN)` byte đầu và so sánh với 2 byte CRC big-endian cuối khung.
+ * 3. Kiểm tra các trường trong `HDR1`: `TYPE <= DS_TYPE_CTRL`, `RATE_ID < DS_RATE_COUNT`, và bit dự trữ
+ *    `RSVD (bit 4)` bắt buộc bằng 0 (nếu sai coi như hỏng khung `DS_ERR_BAD_CRC`).
+ * 4. Tách toàn bộ trường bit ra struct `out` và sao chép `payload`.
+ */
 ds_err_t ds_frame_unpack_data(const uint8_t *raw, size_t raw_len,
                               uint8_t rx_rate_id, ds_data_frame_t *out) {
     if (raw == NULL || out == NULL || rx_rate_id >= DS_RATE_COUNT) {
@@ -84,6 +113,12 @@ ds_err_t ds_frame_unpack_data(const uint8_t *raw, size_t raw_len,
     return DS_OK;
 }
 
+/*
+ * Đóng gói khung ACK cố định 3 byte:
+ * - Byte 0 (`ACTRL`):      `[ATYPE(2b) | ACK_SEQ(1b) | DUP_FLAG(1b) | CUR_RATE_ECHO(4b)]`
+ * - Byte 1 (`CH_QUALITY`): `[GLITCH_WARN(1b) | ERR_RATIO_PCT(7b, kẹp trần 100)]`
+ * - Byte 2 (`CRC8`):       `CRC-8-AUTOSAR` tính trên 2 byte `ACTRL` và `CH_QUALITY`.
+ */
 size_t ds_frame_pack_ack(const ds_ack_frame_t *f, uint8_t out[DS_ACK_BYTES]) {
     if (f == NULL || out == NULL) {
         return 0U;
@@ -103,6 +138,12 @@ size_t ds_frame_pack_ack(const ds_ack_frame_t *f, uint8_t out[DS_ACK_BYTES]) {
     return DS_ACK_BYTES;
 }
 
+/*
+ * Giải mã và xác thực khung ACK 3 byte:
+ * 1. Kiểm tra `raw_len == DS_ACK_BYTES` (3 byte) và đối chiếu `CRC-8-AUTOSAR`.
+ * 2. Kiểm tra miền hợp lệ của `ATYPE` và `CUR_RATE_ECHO`; nếu sai trả `DS_ERR_BAD_ECHO`.
+ * 3. Kẹp trần `ERR_RATIO_PCT <= 100` và tách các trường bit vào struct `out`.
+ */
 ds_err_t ds_frame_unpack_ack(const uint8_t *raw, size_t raw_len,
                              ds_ack_frame_t *out) {
     if (raw == NULL || out == NULL) {
@@ -136,6 +177,12 @@ ds_err_t ds_frame_unpack_ack(const uint8_t *raw, size_t raw_len,
     return DS_OK;
 }
 
+/*
+ * Tính byte `CH_QUALITY` (quy tắc A3 & C4):
+ * - C4: Bật `GLITCH_WARN` (bit 7) nếu `glitch_count >= DS_GLITCH_WARN_THRESH` (2) để ngăn Tx tăng tốc.
+ * - A3: Tỷ lệ lỗi mẫu bỏ phiếu `ERR_RATIO_PCT = min(100, (wrong_samples * 100) / right_samples)`.
+ *       Dùng phép tính 64-bit tránh tràn số; nếu `right_samples == 0` nhưng có mẫu sai thì báo 100%.
+ */
 uint8_t ds_frame_calc_ch_quality(uint32_t wrong_samples,
                                  uint32_t right_samples,
                                  uint16_t glitch_count) {
@@ -152,6 +199,11 @@ uint8_t ds_frame_calc_ch_quality(uint32_t wrong_samples,
     return (uint8_t)((glitch_warn << 7) | (uint8_t)(pct & DS_CHQ_ERR_RATIO_MASK));
 }
 
+/*
+ * Callback cho tầng PHY xác định sớm tổng độ dài khung ngay sau khi nhận xong `HDR0`:
+ * - Tách `LEN = HDR0[6:0]` và kiểm tra `LEN <= max_payload(rx_rate_id)`.
+ * - Nếu hợp lệ trả `4 + LEN` (HDR0 + HDR1 + PAYLOAD + CRC16); nếu sai trả `0` để PHY dừng thu sớm.
+ */
 size_t ds_frame_expected_len_cb(uint8_t hdr0_byte, void *ctx) {
     const uint8_t rx_rate_id = (ctx != NULL) ? *(const uint8_t *)ctx : DS_BASE_RATE_ID;
     if (rx_rate_id >= DS_RATE_COUNT) {
@@ -164,6 +216,7 @@ size_t ds_frame_expected_len_cb(uint8_t hdr0_byte, void *ctx) {
     return (size_t)(4U + len);
 }
 
+/* Đóng gói payload CTRL_SYNC (8 byte): [opcode(0x01), session_id, pattern_id, tx_seq(1b), total_bytes(LE32)]. */
 size_t ds_frame_pack_ctrl_sync(const ds_ctrl_sync_t *s, uint8_t out[DS_CTRL_SYNC_LEN]) {
     if (s == NULL || out == NULL) {
         return 0U;
@@ -176,6 +229,7 @@ size_t ds_frame_pack_ctrl_sync(const ds_ctrl_sync_t *s, uint8_t out[DS_CTRL_SYNC
     return DS_CTRL_SYNC_LEN;
 }
 
+/* Giải mã payload CTRL_SYNC (8 byte), kiểm tra đúng độ dài và opcode `DS_CTRL_SYNC`. */
 ds_err_t ds_frame_unpack_ctrl_sync(const uint8_t *payload, size_t len,
                                    ds_ctrl_sync_t *out) {
     if (payload == NULL || out == NULL) {
@@ -191,6 +245,7 @@ ds_err_t ds_frame_unpack_ctrl_sync(const uint8_t *payload, size_t len,
     return DS_OK;
 }
 
+/* Đóng gói payload CTRL_STATS (9 byte): [opcode(0x03), total_tx_frames(LE32), global_crc32(LE32)]. */
 size_t ds_frame_pack_ctrl_stats(const ds_ctrl_stats_t *s, uint8_t out[DS_CTRL_STATS_LEN]) {
     if (s == NULL || out == NULL) {
         return 0U;
@@ -201,6 +256,7 @@ size_t ds_frame_pack_ctrl_stats(const ds_ctrl_stats_t *s, uint8_t out[DS_CTRL_ST
     return DS_CTRL_STATS_LEN;
 }
 
+/* Giải mã payload CTRL_STATS (9 byte), kiểm tra đúng độ dài và opcode `DS_CTRL_STATS`. */
 ds_err_t ds_frame_unpack_ctrl_stats(const uint8_t *payload, size_t len,
                                     ds_ctrl_stats_t *out) {
     if (payload == NULL || out == NULL) {

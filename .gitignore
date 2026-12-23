@@ -14,6 +14,10 @@ dependencies.lock
 # Auto-synced ESP8266 library copy (regenerate with tools/esp8266_partner/sync_ds_proto.ps1)
 tools/esp8266_partner/src/
 
+# Third-party reference PDF & standalone release export (published on `release` branch)
+docs_pdf/UM10204.pdf
+ds_proto_release/
+
 # Editor / OS / Python temp files
 .vscode/
 .DS_Store

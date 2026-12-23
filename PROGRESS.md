@@ -1,4 +1,4 @@
-# Progress Checkpoint — Pure Data-Strobe 2-Wire Half-Duplex Protocol (`project_tf_protocol`)
+# Progress Checkpoint — DSAd (Data Strobe Adaptive Protocol)
 
 Last updated: 2026-12-21 (final verified checkpoint by `fw-app`)
 

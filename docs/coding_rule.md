@@ -1,4 +1,4 @@
-# Quy chuẩn Lập trình & Kiến trúc Thư viện (`coding_rule.md`)
+# Quy chuẩn Lập trình & Kiến trúc Thư viện DSAd (`coding_rule.md`)
 
 Tài liệu quy định kiến trúc đóng gói thư viện, ranh giới trách nhiệm giữa **Thư viện giao thức (`ds_proto`)** và **Firmware ứng dụng (`main`)**, chiến lược tương thích đa nền tảng ESP (ESP32 mọi revision, ESP32-S2/S3/C3/C6, ESP8266), cùng các quy chuẩn viết code C đơn giản, dễ đọc, dễ kiểm soát và an toàn phần cứng.
 
