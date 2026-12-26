@@ -215,6 +215,38 @@ static ds_err_t rx_process_data_frame(ds_rx_ctx_t *ctx,
                                       const ds_phy_rx_metrics_t *m,
                                       uint8_t *ack_rate_out,
                                       bool *is_eof_out) {
+    *ack_rate_out = r_old;
+    *is_eof_out = false;
+
+    bool is_eof = (frame->type == DS_TYPE_DATA_EOF);
+    bool is_dup = (frame->seq != ctx->expected_seq);
+
+    /* Chặn DATA_EOF sai SEQ khi phiên chưa kết thúc: không chốt done, không gửi ACK. */
+    if (is_dup && is_eof && ctx->last_session_done == 0U) {
+        ctx->stats.err_glitch_total += m->glitch_count;
+        ctx->stats.err_bad_len++;
+        rx_log(ctx, DS_EV_ERR, r_old, frame->seq, DS_ERR_BAD_LEN, 1U, ctx->current_offset);
+        return DS_ERR_BAD_LEN;
+    }
+
+    /* Kiểm tra biên độ dài cho khung mới (tránh tràn uint32_t):
+     * - DS_TYPE_DATA: len <= số byte còn lại.
+     * - DS_TYPE_DATA_EOF: len == đúng số byte còn lại (hỗ trợ cả phiên 0 byte). */
+    if (!is_dup) {
+        uint32_t rem = (ctx->current_offset <= ctx->stats.expected_total_bytes)
+                           ? (ctx->stats.expected_total_bytes - ctx->current_offset)
+                           : 0U;
+        bool len_ok = is_eof ? ((uint32_t)frame->len == rem)
+                             : ((uint32_t)frame->len <= rem);
+        if (!len_ok) {
+            ctx->stats.err_glitch_total += m->glitch_count;
+            ctx->stats.err_bad_len++;
+            rx_log(ctx, DS_EV_ERR, r_old, frame->seq, DS_ERR_BAD_LEN,
+                   frame->len, ctx->current_offset);
+            return DS_ERR_BAD_LEN;
+        }
+    }
+
     /* Ghi nhận mốc `t_data_start_us` đúng một lần ở khung dữ liệu hợp lệ đầu tiên của phiên. */
     if (ctx->stats.t_data_start_us == 0) {
         ctx->stats.t_data_start_us = ds_hal_time_us();
@@ -224,11 +256,10 @@ static ds_err_t rx_process_data_frame(ds_rx_ctx_t *ctx,
     ctx->stats.err_glitch_total += m->glitch_count;
     ctx->stats.rate_hist[r_old]++;
 
-    bool is_eof = (frame->type == DS_TYPE_DATA_EOF);
-    bool is_dup = (frame->seq != ctx->expected_seq);
-
     if (!is_dup) {
-        /* Gói mới đúng thứ tự: giao payload lên callback ứng dụng, cập nhật CRC-32 và đảo `expected_seq`. */
+        /* Gói mới đúng thứ tự: giao payload lên callback ứng dụng, cập nhật CRC-32 và đảo `expected_seq`.
+         * Phương án 4A-1: nếu callback trả false, vẫn tiến phiên trên dây để nhận CTRL_STATS nhưng
+         * tăng `frames_payload_err` và KHÔNG cộng byte bị từ chối vào `valid_unique_payload_bytes`. */
         bool payload_ok = true;
         if (frame->len > 0U && ctx->cfg.on_payload_cb != NULL) {
             payload_ok = ctx->cfg.on_payload_cb(ctx->current_offset,
@@ -237,24 +268,24 @@ static ds_err_t rx_process_data_frame(ds_rx_ctx_t *ctx,
         }
         if (!payload_ok) {
             ctx->stats.frames_payload_err++;
+        } else {
+            ctx->stats.valid_unique_payload_bytes += (uint64_t)frame->len;
+            ctx->stats.unique_packets_ok++;
         }
         ctx->stats.global_crc32 = ds_crc32_update(ctx->stats.global_crc32,
                                                   frame->payload, frame->len);
-        ctx->stats.valid_unique_payload_bytes += (uint64_t)frame->len;
-        ctx->stats.unique_packets_ok++;
         ctx->current_offset += (uint32_t)frame->len;
         ctx->expected_seq ^= 1U;
+
+        /* Chốt mốc `t_end_us` duy nhất một lần khi nhận DATA_EOF mới hợp lệ đầu tiên. */
+        if (is_eof && ctx->last_session_done == 0U) {
+            ctx->stats.t_end_us = ds_hal_time_us();
+            ctx->last_session_done = 1U;
+            ctx->last_eof_seq = frame->seq;
+        }
     } else {
         /* Gói trùng (do mất ACK trước đó): không giao lại cho ứng dụng, chỉ đếm trùng và phát lại ACK. */
         ctx->stats.frames_dup++;
-    }
-
-    /* Chốt mốc `t_end_us` duy nhất một lần khi nhận DATA_EOF đầu tiên (`last_session_done == 0`).
-     * Các bản sao DATA_EOF đến sau KHÔNG bao giờ được phép thay đổi `t_end_us`. */
-    if (is_eof && ctx->last_session_done == 0U) {
-        ctx->stats.t_end_us = ds_hal_time_us();
-        ctx->last_session_done = 1U;
-        ctx->last_eof_seq = frame->seq;
     }
 
     /* Chấp nhận tốc độ đề xuất mới cho ACK nếu không phải DATA_EOF và nằm trong giới hạn `max_rate`. */
@@ -454,7 +485,11 @@ ds_err_t ds_rx_receive_session(ds_rx_handle_t handle, uint32_t wait_wake_ms,
 
             uint8_t ack_rate = r_old;
             bool is_eof = false;
-            (void)rx_process_data_frame(ctx, &frame, r_old, &m, &ack_rate, &is_eof);
+            ds_err_t perr = rx_process_data_frame(ctx, &frame, r_old, &m, &ack_rate, &is_eof);
+            if (perr != DS_OK) {
+                (void)ds_phy_idle_qualify(&ctx->port, r_old, 2000U);
+                continue;
+            }
             if (is_eof) {
                 /* Đã nhận DATA_EOF: chuyển sang nán lại `RX_EOF_LINGER` (10 ms) ở tốc độ `r_old`. */
                 t_eof_start_us = ds_hal_time_us();
@@ -527,12 +562,16 @@ ds_err_t ds_rx_receive_session(ds_rx_handle_t handle, uint32_t wait_wake_ms,
                     }
                 }
             } else if (frame.type == DS_TYPE_DATA_EOF) {
-                /* Bản sao DATA_EOF trong giai đoạn linger: tuyệt đối KHÔNG sửa `t_end_us`,
-                 * chỉ đếm trùng và phát lại ACK ở `r_old`. */
-                ctx->stats.rx_valid++;
-                ctx->stats.frames_dup++;
-                (void)rx_send_ack(ctx, r_old, r_old, m.t_frame_end_us,
-                                  DS_ATYPE_ACK, frame.seq, 1U, &m);
+                /* Chỉ phản hồi bản sao DATA_EOF khớp `last_eof_seq`; bỏ qua EOF sai SEQ trong linger. */
+                if (frame.seq == ctx->last_eof_seq) {
+                    ctx->stats.rx_valid++;
+                    ctx->stats.frames_dup++;
+                    (void)rx_send_ack(ctx, r_old, r_old, m.t_frame_end_us,
+                                      DS_ATYPE_ACK, frame.seq, 1U, &m);
+                } else {
+                    ctx->stats.err_bad_len++;
+                    rx_log(ctx, DS_EV_ERR, r_old, frame.seq, DS_ERR_BAD_LEN, 2U, ctx->current_offset);
+                }
             }
         }
     }

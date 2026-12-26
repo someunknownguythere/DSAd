@@ -63,16 +63,13 @@ static ds_err_t tx_wait_ack(ds_tx_ctx_t *ctx, uint8_t rx_rate,
 }
 
 /* Thực hiện chu trình Wake + CTRL_SYNC lặp lại ở RATE 0 cho đến khi nhận CTRL_ACK/DONE
- * hoặc hết hạn DS_T_TX_SESSION_ABORT_MS (3000 ms) -> trả về DS_ERR_LINK_LOST. */
+ * hoặc quá hạn không tiến triển `abort_deadline_us` -> trả về DS_ERR_LINK_LOST. */
 static ds_err_t tx_do_wake_sync(ds_tx_ctx_t *ctx, uint8_t session_id,
                                 uint8_t pattern_id, uint8_t tx_seq,
                                 uint32_t total_bytes, bool is_recovery,
+                                int64_t abort_deadline_us,
                                 ds_ack_frame_t *ack_out,
                                 ds_tx_stats_t *stats) {
-    /* Hạn chót 3000 ms để hủy phiên nếu mất liên kết hoàn toàn. */
-    const int64_t abort_deadline_us =
-        ds_hal_time_us() + (int64_t)DS_T_TX_SESSION_ABORT_MS * 1000LL;
-
     ds_ctrl_sync_t sync = {
         .session_id = session_id,
         .pattern_id = pattern_id,
@@ -119,6 +116,9 @@ static ds_err_t tx_do_wake_sync(ds_tx_ctx_t *ctx, uint8_t session_id,
 
         stats->ack_timeouts++;
         tx_log(ctx, DS_EV_TX_ACK_ERR, DS_BASE_RATE_ID, tx_seq, err, 0U, 0U);
+        if (ds_hal_time_us() >= abort_deadline_us) {
+            break;
+        }
         ds_hal_sleep_ms(DS_T_SYNC_PERIOD_MS);
     }
 
@@ -199,21 +199,30 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
     uint8_t r_old = DS_BASE_RATE_ID;
     uint8_t r_send_hdr = DS_BASE_RATE_ID;
     int64_t t_data_end_us = 0;
+    int64_t t_last_progress_us = ds_hal_time_us();
 
     while (state != TX_STATE_IDLE) {
         if (state == TX_STATE_WAKE_SYNC) {
             ds_ack_frame_t sync_ack;
             memset(&sync_ack, 0, sizeof(sync_ack));
+            int64_t abort_deadline_us =
+                t_last_progress_us + (int64_t)DS_T_TX_SESSION_ABORT_MS * 1000LL;
             result = tx_do_wake_sync(ctx, session_id, pattern_id, tx_seq,
-                                     total_bytes, is_recovery, &sync_ack, &stats);
+                                     total_bytes, is_recovery,
+                                     abort_deadline_us, &sync_ack, &stats);
             if (result != DS_OK) {
                 tx_log(ctx, DS_EV_ERR, DS_BASE_RATE_ID, tx_seq, result, 0U, offset);
                 goto cleanup;
             }
             /* Rx báo phiên này đã kết thúc (mất ACK ở khung cuối trước đó) -> chuyển sang DONE. */
             if (sync_ack.atype == DS_ATYPE_DONE) {
+                t_last_progress_us = ds_hal_time_us();
                 state = TX_STATE_DONE;
                 continue;
+            }
+            /* Bắt tay đầu phiên thành công: cấp trọn cửa sổ 3000 ms cho khung dữ liệu đầu tiên. */
+            if (!is_recovery && offset == 0U) {
+                t_last_progress_us = ds_hal_time_us();
             }
 
             /* Quy tắc C1: cắt lại lát payload an toàn khi hồi phục về RATE 0 dựa trên `ack_seq`
@@ -229,6 +238,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 tx_seq ^= 1U;
                 have_slice = false;
                 last_len = 0U;
+                t_last_progress_us = ds_hal_time_us();
             } else if (is_recovery && have_slice) {
                 /* Hủy lát cũ (có thể > 16 B ở tốc độ cao) để cắt lại đúng chuẩn RATE 0 (16 B). */
                 have_slice = false;
@@ -318,6 +328,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 have_slice = false;
                 last_len = 0U;
                 retry_cnt = 0U;
+                t_last_progress_us = ds_hal_time_us();
 
                 /* Cập nhật bộ thích ứng tốc độ theo chất lượng kênh báo về trong ACK. */
                 (void)ds_adapt_on_ack(&ctx->adapt, ack.glitch_warn, ack.err_ratio_pct);
@@ -367,6 +378,14 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 state = TX_STATE_RECOVER_BASE;
             }
         } else if (state == TX_STATE_RECOVER_BASE) {
+            /* Kiểm tra hạn chót không tiến triển 3000 ms trước khi tiếp tục thử phục hồi. */
+            int64_t abort_deadline_us =
+                t_last_progress_us + (int64_t)DS_T_TX_SESSION_ABORT_MS * 1000LL;
+            if (ds_hal_time_us() >= abort_deadline_us) {
+                result = DS_ERR_LINK_LOST;
+                tx_log(ctx, DS_EV_ERR, r_old, tx_seq, result, 0U, offset);
+                goto cleanup;
+            }
             /* Hết số lần phát lại cho phép: nghỉ 65 ms (DS_T_TX_RE_WAKE_DELAY_MS) để Rx vượt ngưỡng
              * fallback 50 ms về RATE 0, rồi đặt lại thích ứng tốc độ và phát lại Wake + CTRL_SYNC. */
             stats.link_recoveries++;
