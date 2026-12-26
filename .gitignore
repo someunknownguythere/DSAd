@@ -18,9 +18,12 @@ examples/terminal_chat_c3_8266/tx_esp32c3/sdkconfig
 examples/terminal_chat_c3_8266/tx_esp32c3/sdkconfig.old
 examples/terminal_chat_c3_8266/tx_esp32c3/dependencies.lock
 
-# Third-party reference PDF, local report drafts & standalone release export (published on `release` branch)
-docs_pdf/UM10204.pdf
-docs/*.docx
+# Ignore all docs except API Level-1 guide and README SVG assets, plus standalone release export
+docs/*
+!docs/API_LEVEL1_GUIDE.md
+!docs/API_LEVEL1_GUIDE.pdf
+!docs/assets/
+docs_pdf/
 ds_proto_release/
 
 # Editor / OS / Python temp files

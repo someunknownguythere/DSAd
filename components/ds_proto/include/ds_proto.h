@@ -6,8 +6,8 @@
  * Vai trò trong kiến trúc 4 tầng:
  * - Thuộc Tầng 4 (lớp bọc cấp cao nhất trên `ds_tx.h` và `ds_rx.h`).
  * - Cung cấp API bán song công (half-duplex) đơn giản `ds_begin` / `ds_send` / `ds_receive` / `ds_end`
- *   (và lớp C++ `DSWire` tùy chọn) với cơ chế cấp phát phần cứng lười (lazy allocation) và tự động
- *   chuyển đổi qua lại giữa vai trò Tx và Rx trên cùng một cặp chân GPIO.
+ *   dùng chung cho cả C11 lẫn C++ / Arduino (qua `extern "C"`) với cơ chế cấp phát phần cứng lười
+ *   (lazy allocation) và tự động chuyển đổi qua lại giữa vai trò Tx và Rx trên cùng một cặp chân GPIO.
  * - Hoàn toàn không dùng trạng thái toàn cục (zero global state): an toàn khi tạo nhiều thực thể
  *   `ds_link_t` tách biệt chạy đồng thời trên 2 lõi CPU.
  */
@@ -125,45 +125,4 @@ const ds_rx_stats_t *ds_last_rx_stats(const ds_link_t *link);
 
 #ifdef __cplusplus
 }
-
-/**
- * @brief Lớp bọc C++ chỉ-header (header-only) mô phỏng phong cách tiện dụng của `Wire.h` trên Arduino.
- *
- * Tự động gọi `end()` trong destructor (RAII) và cấm sao chép để tránh xung đột sở hữu phần cứng GPIO.
- */
-class DSWire {
-public:
-    DSWire() : link_{} {}
-    ~DSWire() { end(); }
-
-    DSWire(const DSWire &) = delete;
-    DSWire &operator=(const DSWire &) = delete;
-
-    /** Khởi tạo liên kết trên cặp chân `(pin_d, pin_s)`. */
-    ds_err_t begin(int pin_d, int pin_s) { return ds_begin(&link_, pin_d, pin_s); }
-    /** Giải phóng phần cứng GPIO và đưa chân về trạng thái an toàn. */
-    void     end() { ds_end(&link_); }
-    /** Thiết lập trần tốc độ tối đa cho thuật toán thích nghi. */
-    ds_err_t setMaxRate(uint8_t max_rate_id) { return ds_set_max_rate(&link_, max_rate_id); }
-
-    /** Gửi mảng byte nhị phân. */
-    ds_err_t send(const void *data, size_t len) { return ds_send(&link_, data, len); }
-    /** Gửi chuỗi C kết thúc bằng NUL. */
-    ds_err_t send(const char *str) { return ds_send_str(&link_, str); }
-
-    /** Nhận một phiên dữ liệu vào `buf` với thời gian chờ mặc định 500 ms. */
-    int receive(void *buf, size_t max_len, uint32_t timeout_ms = 500U) {
-        return ds_receive(&link_, buf, max_len, timeout_ms);
-    }
-
-    /** Lấy mã lỗi của thao tác gần nhất. */
-    ds_err_t             lastError() const { return ds_last_err(&link_); }
-    /** Lấy thống kê phiên gửi gần nhất. */
-    const ds_tx_stats_t *lastTxStats() const { return ds_last_tx_stats(&link_); }
-    /** Lấy thống kê phiên nhận gần nhất. */
-    const ds_rx_stats_t *lastRxStats() const { return ds_last_rx_stats(&link_); }
-
-private:
-    ds_link_t link_;
-};
-#endif /* __cplusplus */
+#endif
