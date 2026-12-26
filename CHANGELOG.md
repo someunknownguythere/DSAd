@@ -3,6 +3,16 @@
 Mọi thay đổi đáng chú ý của **DSAd — Data Strobe Adaptive Transfer protocol** được ghi lại tại tệp này.
 Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và đánh số phiên bản theo [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-26
+
+### Đã gỡ bỏ / Thay đổi (`components/ds_proto/`)
+- **Gỡ lớp class phủ C++ `DSWire`** khỏi `components/ds_proto/include/ds_proto.h` (cùng chú thích liên quan trong `examples/basic_usage/main.c` và `library.properties`).
+- API Mức 1 hiện thống nhất sử dụng duy nhất kiểu `ds_link_t` và bộ 9 hàm `ds_*` cho cả **C, C++ và Arduino** thông qua `extern "C"`.
+
+### Tài liệu & Đóng gói
+- Bổ sung tài liệu hướng dẫn & tham chiếu API Mức 1 (`docs/API_LEVEL1_GUIDE.md` và `docs/API_LEVEL1_GUIDE.pdf`), gồm cách khai báo object `ds_link_t`, bảng đầy đủ mọi kiểu trả về (`ds_err_t`, `ds_tx_stats_t`, `ds_rx_stats_t`, `int`, `void`) kèm vị trí dòng trong mã nguồn gốc và 6 use case thực tế.
+- Ignore các tệp tài liệu nội bộ trong `docs/` và `docs_pdf/` trên repo (và tinh gọn gói phát hành `release`), chỉ giữ lại `docs/API_LEVEL1_GUIDE.{md,pdf}` và `docs/assets/*.svg`.
+
 ## [1.0.1] - 2026-12-26
 
 ### Đã sửa & Siết chặt bất biến giao thức (`components/ds_proto/`)
@@ -45,5 +55,6 @@ Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/
   - **Sổ tay `UM-DSAD` (`UM_DS_PROTO.pdf`, 16 trang, 8 sơ đồ vector SVG)** cùng đầy đủ tài liệu đặc tả Markdown & PDF.
 - Đã kiểm chứng biên dịch 0 lỗi, 0 warning (`-Wall -Wextra -Werror`) trên `esp32`, `esp32c3`, `esp8266` và chạy thực tế 2 chiều `ESP32-C3 ↔ ESP8266EX` (`72.52–75.73 kbps` @ `RATE 3`, `100%` PDR, `0%` App Loss).
 
+[1.1.0]: https://github.com/someunknownguythere/DSAd/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/someunknownguythere/DSAd/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/someunknownguythere/DSAd/releases/tag/v1.0.0

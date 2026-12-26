@@ -7,8 +7,6 @@
  *   - Minh họa cách khởi tạo nhanh liên kết Dual-Signal (D/S) bằng API bậc cao
  *     `ds_proto.h`, phù hợp cho ứng dụng gửi/nhận thông điệp chuỗi ngắn mà
  *     không cần cấu hình sâu tầng `ds_tx.h` / `ds_rx.h`.
- *   - Ghi chú cho C++ / Arduino: có thể dùng lớp bọc `DSWire` tương đương:
- *       DSWire wire; wire.begin(18, 19); wire.send("Hi");
  *
  * Cách nối dây trên ESP32-WROOM-32 (chạy loopback nội bộ 2 lõi):
  *   - TX (Core 0): GPIO 18 (D - Data) <---> GPIO 25 (D - Data) của RX (Core 1)
