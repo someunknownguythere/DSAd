@@ -13,9 +13,14 @@ dependencies.lock
 
 # Auto-synced ESP8266 library copy (regenerate with tools/esp8266_partner/sync_ds_proto.ps1)
 tools/esp8266_partner/src/
+examples/terminal_chat_c3_8266/rx_esp8266/src/
+examples/terminal_chat_c3_8266/tx_esp32c3/sdkconfig
+examples/terminal_chat_c3_8266/tx_esp32c3/sdkconfig.old
+examples/terminal_chat_c3_8266/tx_esp32c3/dependencies.lock
 
-# Third-party reference PDF & standalone release export (published on `release` branch)
+# Third-party reference PDF, local report drafts & standalone release export (published on `release` branch)
 docs_pdf/UM10204.pdf
+docs/*.docx
 ds_proto_release/
 
 # Editor / OS / Python temp files

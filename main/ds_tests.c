@@ -510,6 +510,7 @@ typedef struct {
 
     /* Fault / instrumentation controls */
     bool     drop_next_ack;
+    bool     drop_all_data_acks;
     uint32_t drop_ack_on_data_idx; /* 1-based; 0 = off */
     bool     disconnect_after_drop;
     int64_t  disconnect_until_us;
@@ -619,6 +620,9 @@ static void mock_tx_handle_frame(mock_tx_peer_t *m, int64_t now_us)
         dup = 1U;
     }
 
+    if (m->drop_all_data_acks) {
+        return; /* Drop ACK for every DATA/DATA_EOF while CTRL_SYNC remains healthy */
+    }
     if (m->drop_ack_on_data_idx > 0U && m->rx_data_frames == m->drop_ack_on_data_idx) {
         m->drop_ack_on_data_idx = 0U;
         if (m->disconnect_after_drop) {
@@ -1151,6 +1155,277 @@ static void test_mk06_c1_reslice_and_disconnect(ds_test_summary_t *sum)
     record_result(sum, "MK-06", ok, msg);
 }
 
+static void test_mk07_tx_no_progress_abort(ds_test_summary_t *sum)
+{
+    /* CTRL_SYNC always succeeds, but every DATA/DATA_EOF ACK is dropped.
+     * Tx must abort with DS_ERR_LINK_LOST once 3000 ms pass without forward progress. */
+    static mock_tx_peer_t m;
+    ds_hal_mock_reset();
+    ds_hal_mock_set_cpu_freq_mhz(240U);
+    ds_config_init(240U);
+    mock_tx_peer_reset(&m, DS_BASE_RATE_ID);
+    m.drop_all_data_acks = true;
+    ds_hal_port_init(&m.peer, 25, 26, true);
+    ds_hal_mock_set_step_cb(mock_tx_step_cb, &m);
+
+    s_mock_pattern_id = BENCH_PAT_PRBS;
+    ds_tx_config_t cfg = DS_TX_CONFIG_DEFAULT(18, 19);
+    cfg.fixed_rate_mode = 0U;
+    cfg.max_rate_id = 11U;
+    cfg.fill_payload_cb = mock_fill_cb;
+
+    ds_tx_handle_t tx = NULL;
+    ds_tx_stats_t st;
+    memset(&st, 0, sizeof(st));
+    int64_t t0 = ds_hal_time_us();
+    ds_err_t err = ds_tx_init(&cfg, &tx);
+    if (err == DS_OK) {
+        err = ds_tx_send_stream(tx, 0x35U, BENCH_PAT_PRBS, 32U, &st);
+        ds_tx_deinit(tx);
+    }
+    int64_t elapsed_us = ds_hal_time_us() - t0;
+    ds_hal_port_deinit(&m.peer);
+    ds_hal_mock_set_step_cb(NULL, NULL);
+
+    bool ok = (err == DS_ERR_LINK_LOST) &&
+              (m.rx_sync_frames >= 2U) &&
+              (st.link_recoveries >= 1U) &&
+              (elapsed_us >= 3000000LL) && (elapsed_us < 4500000LL) &&
+              (ds_hal_mock_get_contention_count() == 0U);
+
+    char msg[112];
+    snprintf(msg, sizeof(msg), "err=%s syncs=%" PRIu32 " recov=%" PRIu32 " t=%" PRId64 "us cont=%" PRIu32,
+             ds_diag_err_name(err), m.rx_sync_frames, st.link_recoveries,
+             elapsed_us, ds_hal_mock_get_contention_count());
+    record_result(sum, "MK-07", ok, msg);
+}
+
+/* Deterministic TX frame feeder driving Wake + RATE 0 frames into real ds_rx_receive_session(). */
+typedef struct {
+    bool          in_cb;
+    ds_hal_port_t tx_port;
+    bool          driving;
+    uint8_t       ev_kind[4]; /* 0 = Wake pulse, 1 = RATE 0 frame */
+    uint8_t       ev_buf[4][DS_MAX_DATA_BYTES];
+    size_t        ev_len[4];
+    uint32_t      ev_gap_us[4];
+    size_t        ev_count;
+    size_t        ev_idx;
+    size_t        phase;      /* 0=idle/wait, 1=wake low, 2=wake high, 3=SOF, 4=bits, 5=STOP, 6=release */
+    size_t        bit_idx;
+    uint8_t       d_prev;
+    uint8_t       s_prev;
+    int64_t       next_us;
+} mock_rx_feed_t;
+
+static void mock_rx_feed_push_wake(mock_rx_feed_t *f, uint32_t gap_us)
+{
+    size_t i = f->ev_count++;
+    f->ev_kind[i] = 0U;
+    f->ev_len[i] = 0U;
+    f->ev_gap_us[i] = gap_us;
+}
+
+static void mock_rx_feed_push_frame(mock_rx_feed_t *f, const uint8_t *raw,
+                                    size_t len, uint32_t gap_us)
+{
+    size_t i = f->ev_count++;
+    f->ev_kind[i] = 1U;
+    f->ev_len[i] = len;
+    memcpy(f->ev_buf[i], raw, len);
+    f->ev_gap_us[i] = gap_us;
+}
+
+static void mock_rx_feed_cb(void *ctx)
+{
+    mock_rx_feed_t *f = (mock_rx_feed_t *)ctx;
+    if (f->in_cb || f->ev_idx >= f->ev_count) {
+        return;
+    }
+    f->in_cb = true;
+
+    int64_t now_us = ds_hal_time_us();
+    size_t i = f->ev_idx;
+
+    if (f->phase == 0U) {
+        if (now_us < f->next_us) {
+            f->in_cb = false;
+            return;
+        }
+        ds_hal_bus_acquire_tx(&f->tx_port);
+        f->driving = true;
+        if (f->ev_kind[i] == 0U) {
+            ds_hal_write_pair(&f->tx_port, 0U, 0U);
+            f->next_us = now_us + (int64_t)DS_T_WAKE_US;
+            f->phase = 1U;
+        } else {
+            ds_hal_write_pair(&f->tx_port, 0U, 0U);
+            f->d_prev = 0U;
+            f->s_prev = 0U;
+            f->bit_idx = 0U;
+            f->next_us = now_us + 40;
+            f->phase = 4U;
+        }
+    } else if (f->phase == 1U && now_us >= f->next_us) {
+        ds_hal_write_pair(&f->tx_port, 1U, 1U);
+        f->next_us = now_us + 20;
+        f->phase = 2U;
+    } else if (f->phase == 2U && now_us >= f->next_us) {
+        ds_hal_bus_release(&f->tx_port);
+        f->driving = false;
+        f->next_us = now_us + (int64_t)f->ev_gap_us[i];
+        f->ev_idx++;
+        f->phase = 0U;
+    } else if (f->phase == 4U && now_us >= f->next_us) {
+        size_t total_bits = f->ev_len[i] * 8U;
+        if (f->bit_idx < total_bits) {
+            uint8_t b = (uint8_t)((f->ev_buf[i][f->bit_idx >> 3] >> (7U - (f->bit_idx & 7U))) & 1U);
+            if (b != f->d_prev) {
+                f->d_prev = b;
+            } else {
+                f->s_prev ^= 1U;
+            }
+            ds_hal_write_pair(&f->tx_port, f->d_prev, f->s_prev);
+            f->bit_idx++;
+            f->next_us = now_us + 40;
+        } else {
+            ds_hal_write_pair(&f->tx_port, 1U, 1U);
+            f->next_us = now_us + 40;
+            f->phase = 6U;
+        }
+    } else if (f->phase == 6U && now_us >= f->next_us) {
+        ds_hal_bus_release(&f->tx_port);
+        f->driving = false;
+        f->next_us = now_us + (int64_t)f->ev_gap_us[i];
+        f->ev_idx++;
+        f->phase = 0U;
+    }
+
+    f->in_cb = false;
+}
+
+static bool mk08_reject_cb(uint32_t offset, const uint8_t *src, size_t len, void *ctx)
+{
+    (void)offset; (void)src; (void)len; (void)ctx;
+    return false;
+}
+
+static ds_err_t mk08_run_rx_case(uint8_t sid, uint32_t expected_total,
+                                 const ds_data_frame_t *bad_frame,
+                                 const ds_data_frame_t *good_eof,
+                                 bool reject_payload,
+                                 ds_rx_stats_t *out_stats,
+                                 uint32_t *out_cont)
+{
+    static mock_rx_feed_t f;
+    memset(&f, 0, sizeof(f));
+
+    ds_hal_mock_reset();
+    ds_hal_mock_set_cpu_freq_mhz(240U);
+    ds_config_init(240U);
+
+    ds_hal_port_init(&f.tx_port, 18, 19, false);
+
+    ds_ctrl_sync_t sync = { .session_id = sid, .pattern_id = 0U, .tx_seq = 0U, .total_bytes = expected_total };
+    ds_data_frame_t sf;
+    memset(&sf, 0, sizeof(sf));
+    sf.seq = 0U;
+    sf.type = DS_TYPE_CTRL;
+    sf.rate_id = DS_BASE_RATE_ID;
+    sf.len = (uint8_t)ds_frame_pack_ctrl_sync(&sync, sf.payload);
+
+    uint8_t raw[DS_MAX_DATA_BYTES];
+    mock_rx_feed_push_wake(&f, 400U);
+    size_t slen = ds_frame_pack_data(&sf, raw);
+    mock_rx_feed_push_frame(&f, raw, slen, 4000U);
+    if (bad_frame != NULL) {
+        size_t blen = ds_frame_pack_data(bad_frame, raw);
+        mock_rx_feed_push_frame(&f, raw, blen, 4000U);
+    }
+    if (good_eof != NULL) {
+        size_t glen = ds_frame_pack_data(good_eof, raw);
+        mock_rx_feed_push_frame(&f, raw, glen, 4000U);
+    }
+
+    ds_rx_config_t cfg = DS_RX_CONFIG_DEFAULT(25, 26);
+    cfg.enable_trace = false;
+    cfg.on_payload_cb = reject_payload ? mk08_reject_cb : NULL;
+
+    ds_rx_handle_t rx = NULL;
+    ds_err_t err = ds_rx_init(&cfg, &rx);
+    if (err == DS_OK) {
+        ds_hal_mock_set_step_cb(mock_rx_feed_cb, &f);
+        err = ds_rx_receive_session(rx, 50U, out_stats);
+        ds_hal_mock_set_step_cb(NULL, NULL);
+        ds_rx_deinit(rx);
+    }
+    ds_hal_port_deinit(&f.tx_port);
+    *out_cont = ds_hal_mock_get_contention_count();
+    return err;
+}
+
+static void test_mk08_rx_eof_and_payload_invariants(ds_test_summary_t *sum)
+{
+    ds_data_frame_t bad, good;
+    ds_rx_stats_t st;
+    uint32_t cont = 0U;
+
+    memset(&good, 0, sizeof(good));
+    good.seq = 0U; good.type = DS_TYPE_DATA_EOF; good.rate_id = 0U; good.len = 2U;
+    good.payload[0] = 0xABU; good.payload[1] = 0xCDU;
+    uint32_t exp_crc = ds_crc32_update(0U, good.payload, 2U);
+
+    /* Subcase A: premature EOF (len=1 when total=2) */
+    memset(&bad, 0, sizeof(bad));
+    bad.seq = 0U; bad.type = DS_TYPE_DATA_EOF; bad.rate_id = 0U; bad.len = 1U;
+    bad.payload[0] = 0xABU;
+    memset(&st, 0, sizeof(st));
+    ds_err_t ea = mk08_run_rx_case(0x41U, 2U, &bad, &good, false, &st, &cont);
+    bool ok_a = (ea == DS_OK) && (st.err_bad_len == 1U) &&
+                (st.valid_unique_payload_bytes == 2U) &&
+                (st.unique_packets_ok == 1U) && (cont == 0U);
+
+    /* Subcase B: wrong-SEQ EOF before session done (seq=1 when expected=0) */
+    memset(&bad, 0, sizeof(bad));
+    bad.seq = 1U; bad.type = DS_TYPE_DATA_EOF; bad.rate_id = 0U; bad.len = 2U;
+    bad.payload[0] = 0xABU; bad.payload[1] = 0xCDU;
+    memset(&st, 0, sizeof(st));
+    ds_err_t eb = mk08_run_rx_case(0x42U, 2U, &bad, &good, false, &st, &cont);
+    bool ok_b = (eb == DS_OK) && (st.err_bad_len == 1U) && (st.frames_dup == 0U) &&
+                (st.valid_unique_payload_bytes == 2U) && (cont == 0U);
+
+    /* Subcase C: oversized DATA (len=4 when total=2) */
+    memset(&bad, 0, sizeof(bad));
+    bad.seq = 0U; bad.type = DS_TYPE_DATA; bad.rate_id = 0U; bad.len = 4U;
+    memset(&st, 0, sizeof(st));
+    ds_err_t ec = mk08_run_rx_case(0x43U, 2U, &bad, &good, false, &st, &cont);
+    bool ok_c = (ec == DS_OK) && (st.err_bad_len == 1U) &&
+                (st.valid_unique_payload_bytes == 2U) && (cont == 0U);
+
+    /* Subcase D: Option 4A-1 (on_payload_cb returns false) */
+    memset(&st, 0, sizeof(st));
+    ds_err_t ed = mk08_run_rx_case(0x44U, 2U, NULL, &good, true, &st, &cont);
+    bool ok_d = (ed == DS_OK) && (st.frames_payload_err == 1U) &&
+                (st.valid_unique_payload_bytes == 0U) &&
+                (st.unique_packets_ok == 0U) &&
+                (st.global_crc32 == exp_crc) && (cont == 0U);
+
+    /* Subcase E: valid 0-byte session */
+    ds_data_frame_t eof0;
+    memset(&eof0, 0, sizeof(eof0));
+    eof0.seq = 0U; eof0.type = DS_TYPE_DATA_EOF; eof0.rate_id = 0U; eof0.len = 0U;
+    memset(&st, 0, sizeof(st));
+    ds_err_t ee = mk08_run_rx_case(0x45U, 0U, NULL, &eof0, false, &st, &cont);
+    bool ok_e = (ee == DS_OK) && (st.err_bad_len == 0U) &&
+                (st.valid_unique_payload_bytes == 0U) && (cont == 0U);
+
+    bool ok = ok_a && ok_b && ok_c && ok_d && ok_e;
+    char msg[96];
+    snprintf(msg, sizeof(msg), "a=%d b=%d c=%d d=%d e=%d",
+             ok_a ? 1 : 0, ok_b ? 1 : 0, ok_c ? 1 : 0, ok_d ? 1 : 0, ok_e ? 1 : 0);
+    record_result(sum, "MK-08", ok, msg);
+}
+
 bool ds_tests_run_all(ds_test_summary_t *out_summary)
 {
     ds_test_summary_t sum = { 0U, 0U };
@@ -1173,6 +1448,10 @@ bool ds_tests_run_all(ds_test_summary_t *out_summary)
     test_mk05_b1_ctrl_sync_done(&sum);
     DS_TEST_YIELD();
     test_mk06_c1_reslice_and_disconnect(&sum);
+    DS_TEST_YIELD();
+    test_mk07_tx_no_progress_abort(&sum);
+    DS_TEST_YIELD();
+    test_mk08_rx_eof_and_payload_invariants(&sum);
     DS_TEST_YIELD();
 
     /* Restore native target CPU frequency scaling for subsequent live tx/rx. */
