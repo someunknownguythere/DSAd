@@ -1,0 +1,49 @@
+# Changelog
+
+Mọi thay đổi đáng chú ý của **DSAd — Data Strobe Adaptive Transfer protocol** được ghi lại tại tệp này.
+Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và đánh số phiên bản theo [Semantic Versioning](https://semver.org/).
+
+## [1.0.1] - 2026-12-26
+
+### Đã sửa & Siết chặt bất biến giao thức (`components/ds_proto/`)
+- **Timeout không tiến triển bên phát (`src/ds_tx.c`)**:
+  - Bổ sung mốc tiến triển `t_last_progress_us` trong `tx_run_session()` và truyền chung `abort_deadline_us = t_last_progress_us + 3000 ms` vào `tx_do_wake_sync()`.
+  - Chỉ làm mới hạn chót khi phiên thực sự tiến dữ liệu (bắt tay đầu phiên thành công, nhận `DS_ATYPE_DONE`, nhận `ACK` hợp lệ tăng `offset`, hoặc hồi phục C1 xác nhận `ack_seq != tx_seq`).
+  - Kiểm tra hạn chót ngay trong `TX_STATE_RECOVER_BASE` và trước khi ngủ trong `tx_do_wake_sync()`, loại bỏ nguy cơ lặp vô hạn khi `CTRL_SYNC` qua nhưng `DATA` liên tục lỗi.
+- **Kiểm tra biên độ dài & điều kiện chốt `DATA_EOF` bên nhận (`src/ds_rx.c`)**:
+  - Chặn khung `DATA_EOF` sai `SEQ` khi phiên chưa kết thúc (cả ở `RX_STATE_WAIT_DATA` và `RX_STATE_EOF_LINGER`): không chốt `last_session_done`, không gửi ACK, tăng `err_bad_len++` và trả `DS_ERR_BAD_LEN`.
+  - Ràng buộc độ dài an toàn chống tràn số `uint32_t` cho khung mới: `DS_TYPE_DATA` yêu cầu `len <= rem`, `DS_TYPE_DATA_EOF` yêu cầu `len == rem` (hỗ trợ cả phiên `0 byte`).
+  - Chốt `t_end_us` và `last_session_done = 1` chỉ trong nhánh `!is_dup && is_eof` sau khi đã vượt qua kiểm tra biên.
+  - Áp dụng phương án **4A-1** khi `on_payload_cb` trả `false`: vẫn tiến phiên trên dây để nhận đủ `CTRL_STATS` và trả `DS_OK` ở tầng vận chuyển, cập nhật `global_crc32`, nhưng tăng `frames_payload_err++` và **không** cộng byte bị từ chối vào `valid_unique_payload_bytes` / `unique_packets_ok`.
+
+### Đã thêm
+- **Ví dụ thứ 9 — `examples/terminal_chat_c3_8266/`**:
+  - Truyền chuỗi trực tiếp từ terminal TX (`ESP32-C3 @ 115200 baud`) sang terminal RX (`ESP8266EX @ 230400 baud`).
+  - Tự chèn `12` gói giả thích nghi (`warmup`, bằng số mức `RATE 0..11`) đầu phiên trước khi truyền chuỗi người dùng.
+  - Hỗ trợ chuỗi đơn dòng tối đa **16,384 B (16 KB)** ở cả TX (ring buffer USB-Serial/JTAG `20480 B`, đọc chunk `256 B`) và RX (buffer tĩnh `16384 B`, xuất báo cáo chunk `128 B` kèm `yield()` chống Soft WDT).
+  - Đo và in ngay trên RX: Goodput (`eff` / `steady`), `RawPDR` / `Drop` / `AppLoss`, `rate_hist`, lỗi chi tiết và đối chiếu `CRC-32`.
+  - Đã nạp và kiểm chứng thực tế trên cặp `COM9 ↔ COM11`: Lorem Ipsum `2,607 / 2,607 B` và payload `16,384 / 16,384 B` đều khớp 100% từng byte (`CRC-32 MATCH`, `RawPDR=100.00%`, `AppLoss=0.00%`).
+- **Tài liệu nội bộ**: `docs/DEVELOPER_INTERNALS.md` và `docs_pdf/DEVELOPER_INTERNALS.pdf` (đặc tả biến tĩnh/instance, ngân sách RAM, luồng I/O, cơ chế streaming `offset` & `C1 re-slice`).
+- **Kiểm thử mock (`main/ds_tests.c`)**: bổ sung `MK-07` (timeout không tiến triển `3000 ms` khi `CTRL_SYNC` qua nhưng mọi ACK `DATA` bị rớt) và `MK-08` (5 ca biên EOF thiếu byte, EOF sai `SEQ`, `DATA` vượt tổng byte, callback trả `false` theo **4A-1**, phiên `0 byte`).
+- Cập nhật `.gitignore` bỏ qua file sinh tự động của `terminal_chat_c3_8266` và file báo cáo cục bộ `docs/*.docx`.
+
+### Tương thích
+- Giữ nguyên **100% API công khai** (`ds_proto.h`, `ds_tx.h`, `ds_rx.h`, `ds_diag.h`, `ds_types.h`).
+- Đã kiểm chứng biên dịch sạch (0 lỗi, 0 warning trên các file sửa) cho `esp32`, `esp32c3`, và `esp8266`.
+
+## [1.0.0] - 2026-12-23
+
+### Đã thêm
+- Bản phát hành chính thức đầu tiên của **DSAd — Data Strobe Adaptive Transfer protocol**:
+  - Thư viện C11 4 tầng (`components/ds_proto/`): không dùng biến toàn cục, không phụ thuộc UART/SPI/I2C/I2S hay linh kiện ngoài.
+  - Hai lớp API: **Wire.h-style Facade API** (`ds_proto.h`: `ds_link_t` cho C, `DSWire` cho C++) và **Driver API** (`ds_tx.h`, `ds_rx.h`, `ds_diag.h`) hỗ trợ streaming theo byte `offset` và dual-core.
+  - **12 bậc tốc độ thích nghi (`RATE 0..11`)**, payload động (`16 / 32 / 64 B`), Majority Vote (`N = 9/7/5/3`), hysteresis 3 vùng, Stop-and-Wait ARQ và tự hồi phục khi rút/cắm dây nóng.
+  - Toàn vẹn dữ liệu 3 lớp: `CRC-16-CCITT` (DATA/CTRL), `CRC-8-AUTOSAR` (ACK), `CRC-32 IEEE` (toàn phiên).
+  - HAL hỗ trợ **ESP-IDF** (`esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `esp32c6`) và **ESP8266** (`nodemcuv2` @ 80/160 MHz), kèm HAL mock cho kiểm thử tự động.
+  - Manifest đóng gói chuẩn cho ESP-IDF (`idf_component.yml`), PlatformIO (`library.json`), và Arduino (`library.properties`).
+  - **8 ví dụ thực tế** có comment tiếng Việt (`basic_usage`, `fixed_rate`, `binary_struct`, `large_stream`, `half_duplex_pingpong`, `link_recovery`, `bandwidth_benchmark`, `diag_trace`).
+  - **Sổ tay `UM-DSAD` (`UM_DS_PROTO.pdf`, 16 trang, 8 sơ đồ vector SVG)** cùng đầy đủ tài liệu đặc tả Markdown & PDF.
+- Đã kiểm chứng biên dịch 0 lỗi, 0 warning (`-Wall -Wextra -Werror`) trên `esp32`, `esp32c3`, `esp8266` và chạy thực tế 2 chiều `ESP32-C3 ↔ ESP8266EX` (`72.52–75.73 kbps` @ `RATE 3`, `100%` PDR, `0%` App Loss).
+
+[1.0.1]: https://github.com/someunknownguythere/DSAd/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/someunknownguythere/DSAd/releases/tag/v1.0.0
