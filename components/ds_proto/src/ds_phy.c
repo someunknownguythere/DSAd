@@ -7,7 +7,7 @@
  * - Mã hóa Pure Data-Strobe: `b != d_prev` đổi dây D, ngược lại đảo dây S.
  * - Xung Wake: kéo `(0,0)` trong 150 µs, pre-charge `(1,1)` 20 µs, nhả bus + phần còn lại của 200 µs gap.
  * - Khung truyền: SOF `(0,0)` (sàn `>= 3 µs` trên fast-path) -> các bit MSB-first (chỉ ghi 1 dây đổi) -> Active Push-Pull STOP `(1,1)`.
- * - 3 bộ giải mã RX tách biệt để tối ưu thanh ghi: `phy_recv_fast_1pt()` (`vote_n=1`, `R8..R11`, bitmask 20%),
+ * - 3 bộ giải mã RX tách biệt để tối ưu thanh ghi: `phy_recv_fast_1pt()` (`vote_n=1`, `R8..R13`, bitmask 20%),
  *   `phy_recv_fast_vote()` (`vote_n=9/7/5`, `R0..R7`, `[15%..55%]`), và `phy_recv_mock()` (HAL giả lập).
  * - Quy tắc A1 (Tx): tính `t_next = cycles + hold_cycles` không cộng dồn sai số.
  * - Quy tắc B4: Tx không khóa critical section; Rx bọc toàn khung trong critical section.
@@ -178,7 +178,7 @@ ds_err_t DS_IRAM_ATTR ds_phy_send_raw(ds_hal_port_t *p, const uint8_t *buf,
         const uint32_t mask_s = p->mask_s;
         const uint32_t mask_pair = mask_d | mask_s;
 
-        /* SOF: giữ (0,0) tối thiểu 3 µs để Rx kịp vào critical section trước cạnh Bit 0 ở R8..R11 (vẫn << 80 µs Wake). */
+        /* SOF: giữ (0,0) tối thiểu 3 µs để Rx kịp vào critical section trước cạnh Bit 0 ở R8..R13 (vẫn << 80 µs Wake). */
         const uint32_t min_sof_cyc = 3U * p->cpu_mhz;
         const uint32_t sof_cyc = (hold_cyc > min_sof_cyc) ? hold_cyc : min_sof_cyc;
         *w1tc = mask_pair;
@@ -338,7 +338,7 @@ static ds_err_t DS_IRAM_ATTR phy_wait_stop_fast(const ds_hal_port_t *p,
     return DS_ERR_TIMEOUT_STOP;
 }
 
-/* Fast-path IRAM lấy mẫu đơn 1 điểm bằng bitmask cho RATE 8..11 (vote_n == 1). */
+/* Fast-path IRAM lấy mẫu đơn 1 điểm bằng bitmask cho RATE 8..13 (vote_n == 1). */
 static ds_err_t DS_IRAM_ATTR phy_recv_fast_1pt(ds_hal_port_t *p, uint8_t *buf,
                                                size_t max_len, size_t fixed_len,
                                                ds_phy_len_cb_t len_cb, void *cb_ctx,

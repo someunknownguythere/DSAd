@@ -132,7 +132,7 @@ Trong nguyên mẫu hàm (ví dụ `ds_err_t ds_begin(ds_link_t *link, int pin_d
 | `frames_payload_err` | `uint32_t` | L131 | Số lần callback `on_payload_cb` trả về `false` (với Mức 1 là do tràn `buf`). |
 | `trial_reverts` | `uint32_t` | L132 | Số lần cửa sổ TRIAL đổi tốc độ thất bại và quay lui về `R_old`. |
 | `base_fallbacks` | `uint32_t` | L133 | Số lần Rx tự hạ về `RATE 0` do mất tín hiệu quá `50 ms`. |
-| `rate_hist[DS_RATE_COUNT]` | `uint32_t[12]` | L134 | Biểu đồ tần suất khung hợp lệ nhận được theo từng `RATE_ID` (`0..11`). |
+| `rate_hist[DS_RATE_COUNT]` | `uint32_t[14]` | L135 | Biểu đồ tần suất khung hợp lệ nhận được theo từng `RATE_ID` (`0..13`). |
 | `valid_unique_payload_bytes` | `uint64_t` | L135 | Tổng số byte payload duy nhất hợp lệ đã bàn giao cho ứng dụng. |
 | `global_crc32` | `uint32_t` | L136 | Mã CRC-32 tích lũy trên toàn bộ payload duy nhất nhận được. |
 | `has_tx_stats` | `bool` | L137 | `true` nếu đã nhận thành công khung `CTRL_STATS` từ Tx cuối phiên. |
@@ -165,7 +165,7 @@ Dùng thống nhất cho cả C và C++ / Arduino:
 ```c
 ds_err_t ds_begin(ds_link_t *link, int pin_d, int pin_s);
 ```
-- **Mô tả:** Xóa trắng `link`, lưu cặp chân `(pin_d, pin_s)`, đặt `next_session_id = 1`, `max_rate_id = 11` (`DS_RATE_COUNT - 1`), `initialized = true`, `last_err = DS_OK`.
+- **Mô tả:** Xóa trắng `link`, lưu cặp chân `(pin_d, pin_s)`, đặt `next_session_id = 1`, `max_rate_id = 13` (`DS_RATE_COUNT - 1`), `initialized = true`, `last_err = DS_OK`.
 - **Tham số:**
   - `link`: Con trỏ tới `ds_link_t` do người gọi cấp phát.
   - `pin_d`: Chân GPIO dây Data (`>= 0`, khác `pin_s`).
@@ -187,12 +187,12 @@ void ds_end(ds_link_t *link);
 ```c
 ds_err_t ds_set_max_rate(ds_link_t *link, uint8_t max_rate_id);
 ```
-- **Mô tả:** Đặt giới hạn trên cho thuật toán thích nghi tốc độ (`0..11`). Nếu handle `tx` đang mở (`link->tx != NULL`), cấu hình được áp dụng ngay lập tức qua `ds_tx_set_rate_cfg()`; nếu chưa mở, giá trị được lưu và áp dụng khi `ds_send()` khởi tạo `tx`.
+- **Mô tả:** Đặt giới hạn trên cho thuật toán thích nghi tốc độ (`0..13`). Nếu handle `tx` đang mở (`link->tx != NULL`), cấu hình được áp dụng ngay lập tức qua `ds_tx_set_rate_cfg()`; nếu chưa mở, giá trị được lưu và áp dụng khi `ds_send()` khởi tạo `tx`.
 - **Tham số:**
   - `link`: Liên kết đã khởi tạo (`initialized == true`).
-  - `max_rate_id`: Bậc tốc độ tối đa (`0..11`). Tầng HAL đã gỡ kẹp cứng tốc độ nên mọi nền tảng đều mở toàn dải `R0..R11`; bộ thích nghi kèm cơ chế Trial-Commit an toàn và backoff mũ sẽ tự bám ở bậc ổn định cao nhất của đường truyền thực tế.
-- **Trả về:** `DS_OK` nếu thành công; `DS_ERR_ARG` nếu `link == NULL`, chưa gọi `ds_begin()`, hoặc `max_rate_id >= DS_RATE_COUNT` (`12`).
-- **Lưu ý:** Không tự thay đổi `max_rate` của handle `rx` (bên RX luôn chấp nhận toàn dải `R0..R11`).
+  - `max_rate_id`: Bậc tốc độ tối đa (`0..13`). Tầng HAL đã gỡ kẹp cứng tốc độ nên mọi nền tảng đều mở toàn dải `R0..R13`; bộ thích nghi kèm cơ chế Trial-Commit an toàn và backoff mũ sẽ tự bám ở bậc ổn định cao nhất của đường truyền thực tế.
+- **Trả về:** `DS_OK` nếu thành công; `DS_ERR_ARG` nếu `link == NULL`, chưa gọi `ds_begin()`, hoặc `max_rate_id >= DS_RATE_COUNT` (`14`).
+- **Lưu ý:** Không tự thay đổi `max_rate` của handle `rx` (bên RX luôn chấp nhận toàn dải `R0..R13`).
 
 ### 3.4. `ds_send`
 *Vị trí:* `ds_proto.h` (**L94**) · `ds_proto.c` (**L113–L147**)
@@ -487,7 +487,7 @@ void loop() {
 5. **Đảo chiều TX ↔ RX quá dồn dập (hàng trăm lần/giây):** vì mỗi lần đảo vai trò sẽ gọi `deinit` rồi `init` lại, hãy gom dữ liệu gửi theo lô và chừa một khoảng nghỉ nhỏ (~5–10 ms) để đối tác kịp chuyển sang lắng nghe.
 6. **Khi nào cần chuyển sang API Mức 2 (`ds_tx.h` / `ds_rx.h`)?**
    - Cần truyền luồng lớn (`16 KB – 256 KB`) mà không cấp phát toàn bộ trong RAM (`ds_tx_send_stream()`).
-   - Cần khóa tốc độ cố định (`fixed_rate_mode = 1`) để benchmark từng bậc `RATE 0..11`.
+   - Cần khóa tốc độ cố định (`fixed_rate_mode = 1`) để benchmark từng bậc `RATE 0..13`.
    - Cần truy xuất bộ đệm sự kiện `ds_tx_get_trace()` / `ds_rx_get_trace()` để chẩn đoán timing chi tiết.
 
 ---

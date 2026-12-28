@@ -3,6 +3,25 @@
 Mọi thay đổi đáng chú ý của **DSAd — Data Strobe Adaptive Transfer protocol** được ghi lại tại tệp này.
 Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và đánh số phiên bản theo [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-29
+
+### Đã thêm & Điều chỉnh (`components/ds_proto/`)
+- **Mở rộng dải tốc độ lên 14 bậc (`DS_RATE_COUNT = 14U`, `R0..R13`; còn trống 2 slot `R14..R15` trong 4-bit `RATE_ID`)**:
+  - **`RATE 12`**: `T_hold = 0.50 µs` (`500 ns`, `~2.00 Mbps` thô), `hold_cycles = 120` @240 MHz, `win_start = 24` (`20%`), `vote_n = 1`, `drive_low = 0` (20 mA), `max_payload = 64 B`.
+  - **`RATE 13`**: `T_hold = 0.40 µs` (`400 ns`, `~2.50 Mbps` thô), `hold_cycles = 96` @240 MHz, `win_start = 19` (`20%`), `vote_n = 1`, `drive_low = 0` (20 mA), `max_payload = 64 B`.
+- Cập nhật đồng bộ comments, header (`ds_types.h`, `ds_config.c`, `ds_config_priv.h`, `ds_frame.h`, `ds_phy.c`, `ds_tx.c`, `ds_diag.h`, `ds_rx.h`, `ds_proto.h`) và gỡ ghi chú cũ về kẹp cứng HAL trong `ds_tx.h`.
+
+### Ví dụ & Tài liệu
+- Đồng bộ bảng hiển thị tốc độ (`RATE_RAW_KBPS`, `RATE_THOLD_X100_US`, `RATE_MAX_PAYLOAD`), warmup mặc định `14` gói (`224 B`), và CLI `/rate <0..13>`, `/fixed <0..13>` trên `examples/esp32_devkit_c3_dual/` và `examples/terminal_chat_c3_8266/`.
+- Đồng bộ bản sao ESP8266 (`rx_esp8266/src`, `tools/esp8266_partner/src`), `README.md`, và tái tạo `docs/API_LEVEL1_GUIDE.{md,pdf}` cho `R0..R13`.
+
+### Kết quả kiểm chứng thực tế (`ESP32-C3 TX → ESP32 DevKit v1 RX`)
+- **`FIXED R12` (`500 ns`, `/bench 16384`)**: **`eff = 1,145.30 kbps` / `steady = 1,276.11 kbps`**, **`116.06 ms`**, **`100.00%` Raw PDR**, **`0` retry / `0` lỗi / `0` glitch / `0` fallback**, `CRC-32` khớp (`0x638BC433`).
+- **`FIXED R12` (`500 ns`, `/bench 4096`)**: `eff = 884.39 kbps` / `steady = 1,269.90 kbps`, `39.15 ms`, **`100.00%` Raw PDR**, `0` lỗi, `CRC-32` khớp (`0x6148AB77`).
+- **`ADAPTIVE R13` (`/bench 16384`)**: leo mượt lên **`dom = R12` (`236 f`)** (`R11:15 R12:236`), `eff = 778.22 kbps` / `steady = 837.03 kbps`, `170.80 ms`, `RawPDR = 97.85%`, **`AppLoss = 0.00%`**, `CRC-32` khớp (`0x638BC433`).
+- **`FIXED R13` (`400 ns`, `/bench 4096`)**: vượt trần polling APB nên hoàn tác về `R0` (`revert = 152`, `AppLoss = 0.00%`, `CRC-32` khớp).
+- Biên dịch sạch `0` lỗi, `0` warning trên cả 4 target (`devkit_dual_core`, `c3_tx`, `c3_rx`, `tf_protocol`).
+
 ## [1.2.0] - 2026-12-29
 
 ### Đã tối ưu & cải tiến (`components/ds_proto/`)

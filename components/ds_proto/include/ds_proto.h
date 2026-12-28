@@ -78,7 +78,7 @@ void ds_end(ds_link_t *link);
  * Nếu handle Tx đang tồn tại, cấu hình mới được áp dụng ngay qua `ds_tx_set_rate_cfg()`.
  *
  * @param link        Con trỏ tới `ds_link_t` đã khởi tạo.
- * @param max_rate_id Mức tốc độ tối đa cho phép (0..11).
+ * @param max_rate_id Mức tốc độ tối đa cho phép (0..13).
  * @return `DS_OK` nếu thành công, `DS_ERR_ARG` nếu tham số không hợp lệ.
  */
 ds_err_t ds_set_max_rate(ds_link_t *link, uint8_t max_rate_id);

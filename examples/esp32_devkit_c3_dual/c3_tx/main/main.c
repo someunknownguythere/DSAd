@@ -44,10 +44,10 @@
 #define CLI_MAX_LEN        16384U
 #define DSCH_HDR_LEN       8U
 #define WARMUP_PKT_BYTES   16U
-#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 12 gói giả = số bậc RATE 0..11 */
+#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 14 gói giả = số bậc RATE 0..13 */
 #define MAX_WARMUP_PKT     32U
 #define BENCH_DEFAULT_LEN  4096U
-#define C3_DEFAULT_MAX_R   (DS_RATE_COUNT - 1U) /* Mở toàn dải RATE 0..11 (không kẹp cứng) */
+#define C3_DEFAULT_MAX_R   (DS_RATE_COUNT - 1U) /* Mở toàn dải RATE 0..13 (không kẹp cứng) */
 
 typedef struct {
     const uint8_t *msg;
@@ -137,8 +137,8 @@ static void print_help(void)
     printf("  /status           : Xem cau hinh mode, warmup, toc do\n");
     printf("  /warmup <0..32>   : So goi gia thich nghi truoc khi gui (mac dinh %u)\n",
            (unsigned)DEFAULT_WARMUP_PKT);
-    printf("  /rate <0..11>     : Dat tran toc do ADAPTIVE (R0..R11)\n");
-    printf("  /fixed <0..11>    : Khoa cung toc do (FIXED R0..R11)\n");
+    printf("  /rate <0..13>     : Dat tran toc do ADAPTIVE (R0..R13)\n");
+    printf("  /fixed <0..13>    : Khoa cung toc do (FIXED R0..R13)\n");
     printf("  /auto             : Quay ve che do ADAPTIVE\n");
     printf("  /bench [1..16384] : Gui chuoi ASCII kiem thu (mac dinh %u B)\n",
            (unsigned)BENCH_DEFAULT_LEN);

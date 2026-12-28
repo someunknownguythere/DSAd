@@ -25,7 +25,7 @@ extern "C" {
 #define DS_HDR0_SEQ_SHIFT        7U
 #define DS_HDR0_LEN_MASK         0x7FU
 
-/* Bố cục bit của HDR1: bit[7:6] = TYPE, bit[5] = RETRY, bit[4] = RSVD (luôn = 0), bit[3:0] = RATE_ID (0..11) */
+/* Bố cục bit của HDR1: bit[7:6] = TYPE, bit[5] = RETRY, bit[4] = RSVD (luôn = 0), bit[3:0] = RATE_ID (0..13) */
 #define DS_HDR1_TYPE_MASK        0xC0U
 #define DS_HDR1_TYPE_SHIFT       6U
 #define DS_HDR1_RETRY_MASK       0x20U
@@ -76,7 +76,7 @@ typedef struct {
     uint8_t len;      /**< `HDR0[6:0]`: độ dài payload (0..64 byte). */
     uint8_t type;     /**< `HDR1[7:6]`: loại khung (`ds_frame_type_t`). */
     uint8_t retry;    /**< `HDR1[5]`: cờ đánh dấu khung đang được truyền lại (0 hoặc 1). */
-    uint8_t rate_id;  /**< `HDR1[3:0]`: tốc độ Tx đề nghị/yêu cầu cho bước tiếp theo (`R_new`, 0..11). */
+    uint8_t rate_id;  /**< `HDR1[3:0]`: tốc độ Tx đề nghị/yêu cầu cho bước tiếp theo (`R_new`, 0..13). */
     uint8_t payload[DS_MAX_PAYLOAD_LEN]; /**< Dữ liệu payload của khung. */
 } ds_data_frame_t;
 
@@ -85,7 +85,7 @@ typedef struct {
     uint8_t atype;          /**< `ACTRL[7:6]`: loại ACK (`ds_ack_type_t`). */
     uint8_t ack_seq;        /**< `ACTRL[5]`: số thứ tự khung đang được xác nhận (0 hoặc 1). */
     uint8_t dup_flag;       /**< `ACTRL[4]`: 1 nếu Rx nhận khung trùng lặp (DUP) và bỏ qua payload. */
-    uint8_t cur_rate_echo;  /**< `ACTRL[3:0]`: phản hồi mức tốc độ Rx đang dùng/cam kết (0..11). */
+    uint8_t cur_rate_echo;  /**< `ACTRL[3:0]`: phản hồi mức tốc độ Rx đang dùng/cam kết (0..13). */
     uint8_t glitch_warn;    /**< `CH_QUALITY[7]`: 1 khi số glitch trong khung >= `DS_GLITCH_WARN_THRESH` (2). */
     uint8_t err_ratio_pct;  /**< `CH_QUALITY[6:0]`: tỷ lệ mẫu bỏ phiếu sai (0..100%) đo bởi PHY Rx. */
 } ds_ack_frame_t;

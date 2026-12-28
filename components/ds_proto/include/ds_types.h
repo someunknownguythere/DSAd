@@ -18,11 +18,11 @@
 extern "C" {
 #endif
 
-/** Tổng số mức cấu hình tốc độ vật lý (RATE_ID từ 0 đến 11). */
-#define DS_RATE_COUNT       12U
+/** Tổng số mức cấu hình tốc độ vật lý (RATE_ID từ 0 đến 13). */
+#define DS_RATE_COUNT       14U
 /** Chỉ số tốc độ cơ sở dùng cho bắt tay (handshake) và khôi phục liên kết (25 kbps). */
 #define DS_BASE_RATE_ID     0U
-/** Kích thước payload tối đa tính theo byte trên tất cả các mức tốc độ (RATE 9..11). */
+/** Kích thước payload tối đa tính theo byte trên tất cả các mức tốc độ (RATE 9..13). */
 #define DS_MAX_PAYLOAD_LEN  64U
 /** Kích thước thô tối đa của khung DATA/CTRL: HDR0(1) + HDR1(1) + PAYLOAD(<=64) + CRC16(2). */
 #define DS_MAX_DATA_BYTES   (2U + DS_MAX_PAYLOAD_LEN + 2U)
@@ -82,7 +82,7 @@ typedef enum {
 } ds_rx_state_t;
 
 /**
- * @brief Hồ sơ tham số vật lý cho từng mức tốc độ (RATE 0..11).
+ * @brief Hồ sơ tham số vật lý cho từng mức tốc độ (RATE 0..13).
  *
  * Bất biến (invariants):
  * - `vote_n` phải là số lẻ >= 1 (1, 3, 5, 7 hoặc 9).
@@ -98,7 +98,7 @@ typedef struct {
     uint8_t  vote_n;            /**< Số lần lấy mẫu lẻ cho bỏ phiếu đa số: 9, 7, 5, 3 hoặc 1. */
     uint8_t  vote_thresh;       /**< Ngưỡng thắng đa số (> N/2): tương ứng 5, 4, 3, 2 hoặc 1. */
     uint8_t  drive_low;         /**< 1 = dòng lái thấp (~5 mA, chống rung dây dài), 0 = dòng tiêu chuẩn (~20 mA). */
-    uint8_t  max_payload;       /**< Payload tối đa mỗi khung: 16B (RATE 0..5), 32B (6..8), 64B (9..11). */
+    uint8_t  max_payload;       /**< Payload tối đa mỗi khung: 16B (RATE 0..5), 32B (6..8), 64B (9..13). */
 } ds_rate_profile_t;
 
 /**
@@ -132,7 +132,7 @@ typedef struct {
     uint32_t frames_payload_err;         /**< Số lần callback ứng dụng `on_payload_cb` trả về `false`. */
     uint32_t trial_reverts;              /**< Số lần cửa sổ TRIAL chuyển tốc độ thất bại và quay lui về `R_old`. */
     uint32_t base_fallbacks;             /**< Số lần Rx tự động hạ về tốc độ cơ sở RATE 0 do mất tín hiệu. */
-    uint32_t rate_hist[DS_RATE_COUNT];   /**< Biểu đồ tần suất số khung hợp lệ nhận được theo từng `RATE_ID` (0..11). */
+    uint32_t rate_hist[DS_RATE_COUNT];   /**< Biểu đồ tần suất số khung hợp lệ nhận được theo từng `RATE_ID` (0..13). */
     uint64_t valid_unique_payload_bytes; /**< Tổng số byte payload duy nhất hợp lệ đã bàn giao cho ứng dụng. */
     uint32_t global_crc32;               /**< Mã CRC-32 tích lũy trên toàn bộ payload duy nhất nhận được. */
     bool     has_tx_stats;               /**< `true` nếu đã nhận thành công khung CTRL_STATS từ Tx cuối phiên. */

@@ -1,6 +1,6 @@
 # Ví dụ Terminal Chat & Đo lường (`ESP32-C3 TX → ESP8266EX RX`)
 
-Chương trình mẫu cho phép nhập một chuỗi bất kỳ trên terminal **TX (`ESP32-C3`)** và nhận lại chính xác chuỗi đó trên terminal **RX (`ESP8266EX`)** ở hai **baud rate terminal khác nhau**, đồng thời tự động chèn **`12` gói giả thích nghi đường truyền** (bằng số lượng mode `RATE 0..11`) trước chuỗi thật và đo đạc thông lượng, tỷ lệ mất gói, tốc độ, mode truyền ngay trên terminal RX.
+Chương trình mẫu cho phép nhập một chuỗi bất kỳ trên terminal **TX (`ESP32-C3`)** và nhận lại chính xác chuỗi đó trên terminal **RX (`ESP8266EX`)** ở hai **baud rate terminal khác nhau**, đồng thời tự động chèn **`14` gói giả thích nghi đường truyền** (bằng số lượng mode `RATE 0..13`) trước chuỗi thật và đo đạc thông lượng, tỷ lệ mất gói, tốc độ, mode truyền ngay trên terminal RX.
 
 ## Sơ đồ nối dây (3.3 V ONLY — KHÔNG nối `3V3`/`5V`)
 
@@ -21,7 +21,7 @@ Chương trình mẫu cho phép nhập một chuỗi bất kỳ trên terminal *
 
 Mỗi phiên DSAd luôn bắt đầu ở tốc độ nền `RATE 0`. Do đó, `tx_esp32c3` đóng gói 1 phiên duy nhất qua `ds_tx_send_stream()` theo cấu trúc `DSCH`:
 1. **Header (`8 B`):** `['D','S','C','H', warmup_bytes (LE16), msg_len (LE16)]`.
-2. **Gói giả thích nghi (mặc định `12` gói × `16 B` = `192 B`):** dữ liệu mật độ chuyển cạnh cao (`0xAA/0x55/PRBS`) giúp `ds_adapt` leo tốc độ ổn định trước khi truyền chuỗi thật.
+2. **Gói giả thích nghi (mặc định `14` gói × `16 B` = `224 B`):** dữ liệu mật độ chuyển cạnh cao (`0xAA/0x55/PRBS`) giúp `ds_adapt` leo tốc độ ổn định trước khi truyền chuỗi thật.
 3. **Chuỗi người dùng:** truyền nguyên vẹn `1..16384 B (16 KB)`.
 
 ## Lệnh điều khiển trên Terminal TX (`TX> `)
@@ -29,9 +29,9 @@ Mỗi phiên DSAd luôn bắt đầu ở tốc độ nền `RATE 0`. Do đó, `t
 - Nhập **chuỗi bất kỳ + Enter** để gửi ngay sang RX.
 - `/help` — xem hướng dẫn.
 - `/status` — xem cấu hình hiện tại.
-- `/warmup <0..32>` — đổi số gói giả thích nghi (mặc định `12`).
-- `/rate <0..11>` — đặt trần tốc độ cho chế độ `ADAPTIVE`.
-- `/fixed <0..11>` — khóa cứng tốc độ (`FIXED`).
+- `/warmup <0..32>` — đổi số gói giả thích nghi (mặc định `14`).
+- `/rate <0..13>` — đặt trần tốc độ cho chế độ `ADAPTIVE`.
+- `/fixed <0..13>` — khóa cứng tốc độ (`FIXED`).
 - `/auto` — quay lại chế độ `ADAPTIVE`.
 
 ## Lệnh build & nạp

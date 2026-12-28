@@ -11,7 +11,7 @@ Thư viện IP C11 (`components/ds_proto/`) và firmware triển khai giao thứ
 ## Tính năng nổi bật
 
 - **2 dây tín hiệu (`D`, `S`) + `GND` chung:** giải mã Pure Data-Strobe `1 bit / transition` (`Clock_virtual = D ⊕ S`, 0 LUT, miễn nhiễm skew giữa hai dây), trạng thái nghỉ an toàn `INPUT + PULL-UP`.
-- **Thích nghi tốc độ động (`RATE 0..11`, từ `25 kbps` đến `1.67 Mbps` thô trên mọi nền tảng):** payload co giãn động `16 B` (`RATE 0..5`), `32 B` (`RATE 6..8`), `64 B` (`RATE 9..11`), bỏ phiếu đa số `N = 9/7/5` (`[15%..55%]`, `R0..R7`) và lấy mẫu đơn 1 điểm bitmask (`N = 1`, `20%` + trễ APB, `R8..R11`), dòng lái động (`5 mA / 20 mA`) và hysteresis 3 vùng. Đã bỏ kẹp cứng `ds_hal_max_supported_rate()`.
+- **Thích nghi tốc độ động (`RATE 0..13`, từ `25 kbps` đến `2.50 Mbps` thô trên mọi nền tảng; `R14..R15` dự phòng):** payload co giãn động `16 B` (`RATE 0..5`), `32 B` (`RATE 6..8`), `64 B` (`RATE 9..13`), bỏ phiếu đa số `N = 9/7/5` (`[15%..55%]`, `R0..R7`) và lấy mẫu đơn 1 điểm bitmask (`N = 1`, `20%` + trễ APB, `R8..R13`), dòng lái động (`5 mA / 20 mA`) và hysteresis 3 vùng. Đã bỏ kẹp cứng `ds_hal_max_supported_rate()`.
 - **Tin cậy, chống tụt răng cưa & phục hồi toàn diện:** Stop-and-Wait ARQ, `CRC-16-CCITT`, `CRC-8-AUTOSAR`, `CRC-32 IEEE` toàn phiên (`CTRL_STATS`), `CTRL_SYNC` / `DS_ATYPE_DONE`, **Trial-Commit an toàn** (chỉ chốt tăng tốc khi khung thăm dò đầu thành công, lỗi thì lùi tức thì về `R_old` không rơi về `R0`) + **backoff mũ** (`12..200`), và tự phục hồi về `RATE 0` (`C1` re-slice theo byte `offset`) khi đứt/đổi dây nóng.
 - **2 tầng API linh hoạt:**
   - `ds_proto.h`: facade đơn giản kiểu `Wire.h` dùng chung **`ds_link_t`** cho cả C và C++ (đã lược bỏ lớp phủ `DSWire` từ v1.1.0).
@@ -47,7 +47,7 @@ Tất cả ví dụ đều có chú thích chi tiết bằng tiếng Việt và 
 | 7 | [examples/bandwidth_benchmark/main.c](examples/bandwidth_benchmark/main.c) | `ds_tx_send_stream` | **Đo băng thông & PDR lặp `N = 5` lần (`16 KB`)** (avg/min/max, Setup Time, Rate Histogram) |
 | 8 | [examples/diag_trace/main.c](examples/diag_trace/main.c) | `ds_diag.h` | **Chẩn đoán & trích xuất trace ring buffer** bằng buffer tĩnh (0 `malloc`) |
 | 9 | [examples/terminal_chat_c3_8266/](examples/terminal_chat_c3_8266/README.md) | `ds_tx/rx` | **Chat & đo thông lượng `ESP32-C3 TX → ESP8266EX RX`** với 12 gói warmup & baud khác nhau |
-| 10 | [examples/esp32_devkit_c3_dual/](examples/esp32_devkit_c3_dual/README.md) | `ds_tx/rx` | **3 firmware `DevKit v1 dual-core` ↔ `ESP32-C3 TX / RX`** (hỗ trợ `/bench`, `R0..R11`, `16 KB`) |
+| 10 | [examples/esp32_devkit_c3_dual/](examples/esp32_devkit_c3_dual/README.md) | `ds_tx/rx` | **3 firmware `DevKit v1 dual-core` ↔ `ESP32-C3 TX / RX`** (hỗ trợ `/bench`, `R0..R13`, `16 KB`) |
 
 ## Cấu trúc thư mục
 
@@ -87,9 +87,11 @@ arduino-cli upload -p COM10 --fqbn esp8266:esp8266:nodemcuv2:xtal=160 tools/esp8
 ## Kết quả kiểm chứng tóm tắt
 
 - **Build 4 target ESP-IDF (`0` lỗi, `0` warning)**: `devkit_dual_core` (`esp32`), `c3_tx` (`esp32c3`), `c3_rx` (`esp32c3`), và project gốc `tf_protocol` (`esp32c3`).
-- **Test live 2 board (`ESP32-C3 TX → ESP32 DevKit v1 RX`, `16 KB`, sau tối ưu `R8..R11` + anti-sawtooth)**:
-  - **`ADAPTIVE R11`**: leo mượt `R0:3 → R1:2 → ... → R10:2 → R11:250`, **`eff = 787.02 kbps` / `steady = 847.43 kbps`**, **`168.57 ms`**, **`100.00%` Raw PDR**, **`0` retry / `0` lỗi / `0` fallback**, `CRC-32` khớp (`0x6C9720DE`).
-  - **`FIXED R11`**: **`eff = 977.8–1008.6 kbps` / `steady = 1071.9–1108.9 kbps`**, **`131.5–135.7 ms`**, **`AppLoss = 0.00%`**, `CRC-32` khớp.
+- **Test live 2 board (`ESP32-C3 TX → ESP32 DevKit v1 RX`, `16 KB`, dải `R0..R13`, `v1.2.1`)**:
+  - **`FIXED R12` (`500 ns`, `2.00 Mbps` thô)**: **`eff = 1,145.30 kbps` / `steady = 1,276.11 kbps`**, **`116.06 ms`**, **`100.00%` Raw PDR**, **`0` retry / `0` lỗi / `0` glitch / `0` fallback**, `CRC-32` khớp (`0x638BC433`).
+  - **`ADAPTIVE R13` (`max_rate=R13`)**: leo mượt lên **`dom = R12` (`236 f`)** (`R11:15 R12:236`), **`eff = 778.22 kbps` / `steady = 837.03 kbps`**, **`170.80 ms`**, `RawPDR = 97.85%`, **`AppLoss = 0.00%`**, `CRC-32` khớp (`0x638BC433`).
+  - **`FIXED R13` (`400 ns`, `2.50 Mbps` thô, `4 KB`)**: chạm trần polling APB nên hoàn tác về `R0` (`revert = 152`, `AppLoss = 0.00%`, `CRC-32` khớp).
+  - *(Mốc `v1.2.0` trước đó: `ADAPTIVE R11` đạt `787.02 / 847.43 kbps`, `100.00%` Raw PDR; `FIXED R11` đạt `977.8–1008.6 / 1071.9–1108.9 kbps`.)*
 - **Stage 0 (`ST-03`, `UT-01..06`, `MK-01..06`)**: **13/13 PASS** trên phần cứng `ESP32-C3`.
 - **Test live 2 board (`ESP32-C3 ↔ ESP8266EX`)**:
   - Truyền 2 chiều `4096 B` @ `RATE 3`: **`72.52–73.46 kbps` effective / `74.52–75.73 kbps` steady-state**, **`0` retry**, **`100.00%` Raw PDR**, **`0%` App Loss**, `CRC-32` khớp tuyệt đối.

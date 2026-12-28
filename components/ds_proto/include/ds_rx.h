@@ -32,7 +32,7 @@ typedef struct {
     int      pin_d;            /**< Chân GPIO cho dây Data (D), do ứng dụng chỉ định. */
     int      pin_s;            /**< Chân GPIO cho dây Strobe (S), do ứng dụng chỉ định. */
     uint8_t  fixed_rate_mode;  /**< 0 = tự động theo tốc độ Tx đề nghị, 1 = khóa cứng tại `fixed_rate_id`. */
-    uint8_t  fixed_rate_id;    /**< Mức tốc độ cố định (0..11) khi `fixed_rate_mode == 1`. */
+    uint8_t  fixed_rate_id;    /**< Mức tốc độ cố định (0..13) khi `fixed_rate_mode == 1`. */
     bool     enable_trace;     /**< `true` để bật bộ đệm vòng ghi vết chẩn đoán trong RAM. */
     /**
      * Callback tùy chọn được gọi ngay khi nhận khung CTRL_SYNC bắt đầu một phiên mới.

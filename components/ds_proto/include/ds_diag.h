@@ -61,7 +61,7 @@ typedef enum {
 typedef struct {
     uint32_t t_rel_us;  /**< Mốc thời gian tương đối so với `t_origin_us` (microsecond). */
     uint8_t  ev;        /**< Mã sự kiện thuộc `ds_trace_ev_t`. */
-    uint8_t  rate_id;   /**< Mức tốc độ đang hoạt động `RATE_ID` (0..11). */
+    uint8_t  rate_id;   /**< Mức tốc độ đang hoạt động `RATE_ID` (0..13). */
     uint8_t  seq_err;   /**< Đóng gói bit: bit[7] = `seq` (0/1), bit[6:0] = mã lỗi `ds_err_t`. */
     uint8_t  quality;   /**< Giá trị chất lượng kênh (`ERR_RATIO_PCT`) hoặc số glitch. */
     uint32_t info;      /**< Thông tin phụ tùy sự kiện (độ dài, số mẫu sai, offset byte,...). */
@@ -108,7 +108,7 @@ void ds_diag_reset(ds_trace_buf_t *buf, int64_t t_origin_us);
  * @param buf     Con trỏ tới bộ đệm trace (bỏ qua nếu NULL hoặc `!buf->enabled`).
  * @param now_us  Thời điểm hiện tại (us) từ `ds_hal_time_us()`.
  * @param ev      Mã sự kiện (`ds_trace_ev_t`).
- * @param rate_id Mức tốc độ đang hoạt động (0..11).
+ * @param rate_id Mức tốc độ đang hoạt động (0..13).
  * @param seq     Số thứ tự khung (0 hoặc 1), lưu vào bit 7 của `seq_err`.
  * @param err     Mã lỗi (`ds_err_t`), lưu vào bit 6..0 của `seq_err`.
  * @param quality Chỉ số chất lượng kênh hoặc số glitch.
