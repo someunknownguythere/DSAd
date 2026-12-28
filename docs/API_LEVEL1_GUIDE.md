@@ -190,9 +190,9 @@ ds_err_t ds_set_max_rate(ds_link_t *link, uint8_t max_rate_id);
 - **Mô tả:** Đặt giới hạn trên cho thuật toán thích nghi tốc độ (`0..11`). Nếu handle `tx` đang mở (`link->tx != NULL`), cấu hình được áp dụng ngay lập tức qua `ds_tx_set_rate_cfg()`; nếu chưa mở, giá trị được lưu và áp dụng khi `ds_send()` khởi tạo `tx`.
 - **Tham số:**
   - `link`: Liên kết đã khởi tạo (`initialized == true`).
-  - `max_rate_id`: Bậc tốc độ tối đa (`0..11`). *Lưu ý: tầng HAL vẫn tự kẹp trần theo CPU (`ESP32 @ 240 MHz → R11`, `ESP32-C3 @ 160 MHz → R9`, `ESP32 @ 80 MHz → R6`, `ESP8266 @ 160 MHz → R3`, `ESP8266 @ 80 MHz → R2`).*
+  - `max_rate_id`: Bậc tốc độ tối đa (`0..11`). Tầng HAL đã gỡ kẹp cứng tốc độ nên mọi nền tảng đều mở toàn dải `R0..R11`; bộ thích nghi kèm cơ chế Trial-Commit an toàn và backoff mũ sẽ tự bám ở bậc ổn định cao nhất của đường truyền thực tế.
 - **Trả về:** `DS_OK` nếu thành công; `DS_ERR_ARG` nếu `link == NULL`, chưa gọi `ds_begin()`, hoặc `max_rate_id >= DS_RATE_COUNT` (`12`).
-- **Lưu ý:** Không tự thay đổi `max_rate` của handle `rx` (bên RX luôn chấp nhận đến trần HAL `ds_hal_max_supported_rate()`).
+- **Lưu ý:** Không tự thay đổi `max_rate` của handle `rx` (bên RX luôn chấp nhận toàn dải `R0..R11`).
 
 ### 3.4. `ds_send`
 *Vị trí:* `ds_proto.h` (**L94**) · `ds_proto.c` (**L113–L147**)

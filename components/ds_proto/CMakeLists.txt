@@ -8,8 +8,13 @@ set(DS_PROTO_SRCS
     "src/ds_rx.c"
     "src/ds_diag.c"
     "src/ds_proto.c"
-    "src/hal/ds_hal_esp_idf.c"
 )
+
+if(DS_PROTO_USE_MOCK)
+    list(APPEND DS_PROTO_SRCS "src/hal/ds_hal_mock.c")
+else()
+    list(APPEND DS_PROTO_SRCS "src/hal/ds_hal_esp_idf.c")
+endif()
 
 if(IDF_VERSION_MAJOR GREATER_EQUAL 5)
     set(DS_PROTO_PRIV_REQS
@@ -31,5 +36,9 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "src" "src/hal"
     PRIV_REQUIRES ${DS_PROTO_PRIV_REQS}
 )
+
+if(DS_PROTO_USE_MOCK)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC DS_PROTO_USE_MOCK)
+endif()
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)

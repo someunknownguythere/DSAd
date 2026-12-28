@@ -9,8 +9,9 @@
  *    Khi hồi phục về `RATE 0`, áp dụng quy tắc C1 để cắt lại lát payload (`re-slice`)
  *    dựa trên `ack_seq` từ Rx.
  * 2. `TX_STATE_SEND_DATA` -> `TX_STATE_WAIT_ACK`: phát từng khung dữ liệu ở tốc độ `r_old`,
- *    đề xuất tốc độ mới `r_send_hdr` trong header (trừ khi retry hoặc `DATA_EOF` bị khóa tốc độ).
- *    Chờ ACK trên đúng tốc độ `r_send_hdr`.
+ *    đề xuất tốc độ mới `r_send_hdr` trong header (khóa tốc độ khi retry, `DATA_EOF`, hoặc khung thăm dò `trial_active`
+ *    ngay sau khi tăng tốc). Chờ ACK trên đúng tốc độ `r_send_hdr`; nếu khung thăm dò sau tăng tốc lỗi ACK thì lùi ngay về
+ *    `trial_prev_rate` để retry (`2600 µs`) kèm backoff mũ, tránh hiệu ứng răng cưa rơi về `RATE 0`.
  * 3. `TX_STATE_RETRY_WAIT`: khi mất/lỗi ACK, chờ `1700 µs` (giữ tốc độ) hoặc `2600 µs`
  *    (vừa chuyển tốc độ) tính từ `t_data_end_us` trước khi phát lại.
  * 4. `TX_STATE_RECOVER_BASE`: nếu vượt quá `DS_MAX_RETRIES`, nghỉ `65 ms` (`DS_T_TX_RE_WAKE_DELAY_MS`)
@@ -37,7 +38,7 @@ typedef struct ds_tx_ctx_s {
     ds_tx_config_t cfg;       /* Cấu hình phiên truyền do ứng dụng cung cấp */
     ds_adapt_ctx_t adapt;     /* Bộ điều khiển thích ứng tốc độ (Rate Adaptation) */
     ds_trace_buf_t trace;     /* Bộ đệm nhật ký chẩn đoán sự kiện */
-    uint8_t        max_rate;  /* Tốc độ tối đa sau khi kẹp theo năng lực HAL */
+    uint8_t        max_rate;  /* Tốc độ tối đa cho phép (0..DS_RATE_COUNT-1, mặc định R11) */
 } ds_tx_ctx_t;
 
 /* Ghi một bản ghi chẩn đoán (trace) kèm dấu thời gian hiện tại. */
@@ -196,6 +197,8 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
     bool is_eof = false;
     bool was_switch = false;
     bool pending_downgrade = false;
+    bool trial_active = false;
+    uint8_t trial_prev_rate = DS_BASE_RATE_ID;
     uint8_t r_old = DS_BASE_RATE_ID;
     uint8_t r_send_hdr = DS_BASE_RATE_ID;
     int64_t t_data_end_us = 0;
@@ -255,6 +258,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             retry_cnt = 0U;
             is_recovery = false;
             pending_downgrade = false;
+            trial_active = false;
             ds_hal_delay_us(ds_config_guard_tx_us(DS_BASE_RATE_ID));
             state = TX_STATE_SEND_DATA;
         } else if (state == TX_STATE_SEND_DATA) {
@@ -262,16 +266,20 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             if (!have_slice) {
                 uint32_t rem = (offset <= total_bytes) ? (total_bytes - offset) : 0U;
                 uint8_t max_pl = ds_config_max_payload(r_old);
+                if (trial_active) {
+                    uint8_t prev_pl = ds_config_max_payload(trial_prev_rate);
+                    if (prev_pl < max_pl) {
+                        max_pl = prev_pl;
+                    }
+                }
                 last_len = (rem < (uint32_t)max_pl) ? (uint8_t)rem : max_pl;
                 tx_fill_chunk(ctx, src_buf, offset, payload_buf, last_len);
                 have_slice = true;
             }
 
             is_eof = ((offset + (uint32_t)last_len) >= total_bytes);
-            if (retry_cnt > 0U) {
-                r_send_hdr = r_old; /* Trường hợp A1/B1: phát lại luôn giữ nguyên tốc độ R_old */
-            } else if (is_eof) {
-                r_send_hdr = r_old; /* Khóa tốc độ trên DATA_EOF: không chuyển rate ở khung cuối */
+            if (retry_cnt > 0U || is_eof || trial_active) {
+                r_send_hdr = r_old; /* Khóa tốc độ khi retry, DATA_EOF, hoặc đang kiểm chứng khung đầu sau tăng tốc */
             } else {
                 r_send_hdr = ctx->adapt.next_rate;
             }
@@ -319,8 +327,19 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
 
             if (aerr == DS_OK) {
                 /* ACK hợp lệ: chốt tốc độ `r_send_hdr`, cộng dồn CRC-32 và chuyển sang lát tiếp theo. */
+                uint8_t prev_rate = r_old;
                 ds_adapt_on_rate_commit(&ctx->adapt, r_send_hdr);
                 r_old = r_send_hdr;
+                if (was_switch && r_send_hdr > prev_rate) {
+                    trial_active = true;
+                    trial_prev_rate = prev_rate;
+                } else {
+                    if (trial_active && r_old >= ctx->adapt.fail_rate) {
+                        ctx->adapt.fail_rate = DS_ADAPT_NO_FAIL_RATE;
+                        ctx->adapt.fail_streak = 0U;
+                    }
+                    trial_active = false;
+                }
                 stats.global_crc32 = ds_crc32_update(stats.global_crc32,
                                                      payload_buf, last_len);
                 offset += (uint32_t)last_len;
@@ -351,7 +370,18 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 }
             } else {
                 stats.ack_timeouts++;
-                if (was_switch) {
+                if (trial_active) {
+                    /* Khung DATA đầu tiên ngay sau khi tăng tốc thất bại: lùi ngay về trial_prev_rate để retry. */
+                    uint8_t failed_r = r_old;
+                    r_old = trial_prev_rate;
+                    trial_active = false;
+                    was_switch = true;
+                    if (ctx->adapt.fixed_mode == 0U) {
+                        ctx->adapt.cur_rate = trial_prev_rate;
+                        ctx->adapt.next_rate = failed_r;
+                        (void)ds_adapt_on_timeout(&ctx->adapt);
+                    }
+                } else if (was_switch) {
                     /* Thử chuyển tốc độ thất bại -> báo bộ thích ứng hủy tăng tốc / hạ tốc. */
                     (void)ds_adapt_on_timeout(&ctx->adapt);
                 } else {
@@ -394,6 +424,7 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
             ds_adapt_on_link_reset(&ctx->adapt);
             is_recovery = true;
             pending_downgrade = false;
+            trial_active = false;
             retry_cnt = 0U;
             state = TX_STATE_WAKE_SYNC;
         } else if (state == TX_STATE_DONE) {
@@ -411,6 +442,22 @@ cleanup:
         *out_stats = stats;
     }
     return result;
+}
+
+/* Kẹp dải tốc độ hợp lệ [0..R11] và đồng bộ lại cấu hình thích ứng cho handle Tx. */
+static void tx_apply_rate_cfg(ds_tx_ctx_t *ctx, uint8_t fixed_rate_mode,
+                              uint8_t fixed_rate_id, uint8_t max_rate_id) {
+    const uint8_t rate_cap = (uint8_t)(DS_RATE_COUNT - 1U);
+    uint8_t fixed_r = (fixed_rate_id <= rate_cap) ? fixed_rate_id : rate_cap;
+    uint8_t max_r = (max_rate_id <= rate_cap) ? max_rate_id : rate_cap;
+    if (fixed_rate_mode != 0U && fixed_r > max_r) {
+        max_r = fixed_r;
+    }
+    ctx->max_rate = max_r;
+    ctx->cfg.fixed_rate_mode = fixed_rate_mode;
+    ctx->cfg.fixed_rate_id = fixed_r;
+    ctx->cfg.max_rate_id = max_r;
+    ds_adapt_init(&ctx->adapt, fixed_rate_mode, fixed_r, max_r);
 }
 
 /* Khởi tạo handle Tx: cấu hình bảng tốc độ theo tần số CPU, CRC, cổng HAL và bộ thích ứng tốc độ. */
@@ -435,9 +482,7 @@ ds_err_t ds_tx_init(const ds_tx_config_t *cfg, ds_tx_handle_t *out_handle) {
     }
 
     ctx->cfg = *cfg;
-    uint8_t hal_max = ds_hal_max_supported_rate();
-    ctx->max_rate = (cfg->max_rate_id < hal_max) ? cfg->max_rate_id : hal_max;
-    ds_adapt_init(&ctx->adapt, cfg->fixed_rate_mode, cfg->fixed_rate_id, ctx->max_rate);
+    tx_apply_rate_cfg(ctx, cfg->fixed_rate_mode, cfg->fixed_rate_id, cfg->max_rate_id);
     ds_diag_init(&ctx->trace, cfg->enable_trace, ds_hal_time_us());
 
     *out_handle = ctx;
@@ -460,12 +505,7 @@ ds_err_t ds_tx_set_rate_cfg(ds_tx_handle_t handle, uint8_t fixed_rate_mode,
     if (handle == NULL) {
         return DS_ERR_ARG;
     }
-    uint8_t hal_max = ds_hal_max_supported_rate();
-    handle->max_rate = (max_rate_id < hal_max) ? max_rate_id : hal_max;
-    handle->cfg.fixed_rate_mode = fixed_rate_mode;
-    handle->cfg.fixed_rate_id = fixed_rate_id;
-    handle->cfg.max_rate_id = handle->max_rate;
-    ds_adapt_init(&handle->adapt, fixed_rate_mode, fixed_rate_id, handle->max_rate);
+    tx_apply_rate_cfg(handle, fixed_rate_mode, fixed_rate_id, max_rate_id);
     return DS_OK;
 }
 

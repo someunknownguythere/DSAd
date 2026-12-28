@@ -15,6 +15,7 @@
 
 #include "ds_config_priv.h"
 #include "ds_crc.h"
+#include "hal/ds_hal.h"
 
 /* Ghi giá trị uint32_t theo thứ tự byte little-endian (độc lập kiến trúc CPU). */
 static void ds_write_le32(uint8_t *dst, uint32_t v) {
@@ -39,7 +40,7 @@ static uint32_t ds_read_le32(const uint8_t *src) {
  * - Byte 2..(2+LEN-1): `PAYLOAD`
  * - 2 byte cuối: `CRC-16-CCITT` tính trên `HDR0..PAYLOAD`, lưu theo thứ tự big-endian (MSB trước).
  */
-size_t ds_frame_pack_data(const ds_data_frame_t *f, uint8_t out[DS_MAX_DATA_BYTES]) {
+size_t DS_IRAM_ATTR ds_frame_pack_data(const ds_data_frame_t *f, uint8_t out[DS_MAX_DATA_BYTES]) {
     if (f == NULL || out == NULL) {
         return 0U;
     }
@@ -73,8 +74,8 @@ size_t ds_frame_pack_data(const ds_data_frame_t *f, uint8_t out[DS_MAX_DATA_BYTE
  *    `RSVD (bit 4)` bắt buộc bằng 0 (nếu sai coi như hỏng khung `DS_ERR_BAD_CRC`).
  * 4. Tách toàn bộ trường bit ra struct `out` và sao chép `payload`.
  */
-ds_err_t ds_frame_unpack_data(const uint8_t *raw, size_t raw_len,
-                              uint8_t rx_rate_id, ds_data_frame_t *out) {
+ds_err_t DS_IRAM_ATTR ds_frame_unpack_data(const uint8_t *raw, size_t raw_len,
+                                           uint8_t rx_rate_id, ds_data_frame_t *out) {
     if (raw == NULL || out == NULL || rx_rate_id >= DS_RATE_COUNT) {
         return DS_ERR_ARG;
     }
@@ -119,7 +120,7 @@ ds_err_t ds_frame_unpack_data(const uint8_t *raw, size_t raw_len,
  * - Byte 1 (`CH_QUALITY`): `[GLITCH_WARN(1b) | ERR_RATIO_PCT(7b, kẹp trần 100)]`
  * - Byte 2 (`CRC8`):       `CRC-8-AUTOSAR` tính trên 2 byte `ACTRL` và `CH_QUALITY`.
  */
-size_t ds_frame_pack_ack(const ds_ack_frame_t *f, uint8_t out[DS_ACK_BYTES]) {
+size_t DS_IRAM_ATTR ds_frame_pack_ack(const ds_ack_frame_t *f, uint8_t out[DS_ACK_BYTES]) {
     if (f == NULL || out == NULL) {
         return 0U;
     }
@@ -144,8 +145,8 @@ size_t ds_frame_pack_ack(const ds_ack_frame_t *f, uint8_t out[DS_ACK_BYTES]) {
  * 2. Kiểm tra miền hợp lệ của `ATYPE` và `CUR_RATE_ECHO`; nếu sai trả `DS_ERR_BAD_ECHO`.
  * 3. Kẹp trần `ERR_RATIO_PCT <= 100` và tách các trường bit vào struct `out`.
  */
-ds_err_t ds_frame_unpack_ack(const uint8_t *raw, size_t raw_len,
-                             ds_ack_frame_t *out) {
+ds_err_t DS_IRAM_ATTR ds_frame_unpack_ack(const uint8_t *raw, size_t raw_len,
+                                          ds_ack_frame_t *out) {
     if (raw == NULL || out == NULL) {
         return DS_ERR_ARG;
     }
@@ -183,9 +184,9 @@ ds_err_t ds_frame_unpack_ack(const uint8_t *raw, size_t raw_len,
  * - A3: Tỷ lệ lỗi mẫu bỏ phiếu `ERR_RATIO_PCT = min(100, (wrong_samples * 100) / right_samples)`.
  *       Dùng phép tính 64-bit tránh tràn số; nếu `right_samples == 0` nhưng có mẫu sai thì báo 100%.
  */
-uint8_t ds_frame_calc_ch_quality(uint32_t wrong_samples,
-                                 uint32_t right_samples,
-                                 uint16_t glitch_count) {
+uint8_t DS_IRAM_ATTR ds_frame_calc_ch_quality(uint32_t wrong_samples,
+                                              uint32_t right_samples,
+                                              uint16_t glitch_count) {
     const uint8_t glitch_warn = (glitch_count >= DS_GLITCH_WARN_THRESH) ? 1U : 0U;
     uint32_t pct = 0U;
 
@@ -204,7 +205,7 @@ uint8_t ds_frame_calc_ch_quality(uint32_t wrong_samples,
  * - Tách `LEN = HDR0[6:0]` và kiểm tra `LEN <= max_payload(rx_rate_id)`.
  * - Nếu hợp lệ trả `4 + LEN` (HDR0 + HDR1 + PAYLOAD + CRC16); nếu sai trả `0` để PHY dừng thu sớm.
  */
-size_t ds_frame_expected_len_cb(uint8_t hdr0_byte, void *ctx) {
+size_t DS_IRAM_ATTR ds_frame_expected_len_cb(uint8_t hdr0_byte, void *ctx) {
     const uint8_t rx_rate_id = (ctx != NULL) ? *(const uint8_t *)ctx : DS_BASE_RATE_ID;
     if (rx_rate_id >= DS_RATE_COUNT) {
         return 0U;

@@ -3,6 +3,31 @@
 Mọi thay đổi đáng chú ý của **DSAd — Data Strobe Adaptive Transfer protocol** được ghi lại tại tệp này.
 Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và đánh số phiên bản theo [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-29
+
+### Đã tối ưu & cải tiến (`components/ds_proto/`)
+- **Tối ưu lớp PHY & IRAM fast-path (`ds_phy.c`, `ds_config.c`, `ds_frame.c`, `ds_hal*.{h,c}`)**:
+  - Lưu đệm con trỏ thanh ghi (`reg_in`, `reg_w1ts`, `reg_w1tc`, `cpu_mhz`) trong `ds_hal_port_t` và bổ sung `ds_hal_fast_cycles()` inline; `ds_phy_send_raw()` chỉ ghi đúng 1 dây đổi mỗi bit với sàn SOF `>= 3 µs`.
+  - Tách 3 bộ giải mã RX tách biệt: `phy_recv_fast_1pt()` (lấy mẫu đơn 1 điểm bằng bitmask tại `20%` + trễ APB cho `R8..R11`), `phy_recv_fast_vote()` (bỏ phiếu đa số `N = 9/7/5` trong `[15%..55%]` cho `R0..R7`), và `phy_recv_mock()` (HAL giả lập).
+  - Đưa toàn bộ hot-path framing/config (`ds_frame_pack/unpack_data/ack`, `ds_frame_calc_ch_quality`, `ds_frame_expected_len_cb`, `ds_config_get_rate`, `ds_config_max_payload`) vào `DS_IRAM_ATTR` để loại bỏ cache miss Flash.
+- **Tối ưu thích nghi kênh truyền & chống hiệu ứng tụt răng cưa (`ds_rx.c`, `ds_tx.c`, `ds_adapt.{h,c}`)**:
+  - Rx chỉ chốt tăng tốc TRIAL (`r_trial > r_old`) khi khung thăm dò đầu tiên hợp lệ (`err == DS_OK`); nếu lỗi PHY/CRC thì Auto-Revert ngay về `r_old` (`trial_reverts++`).
+  - Tx bổ sung `trial_active` / `trial_prev_rate` khóa tốc độ & kích thước payload ở khung thăm dò đầu sau tăng tốc; khi lỗi ACK lập tức lùi về `trial_prev_rate` để retry (`2600 µs`) thay vì đốt 4 lượt rồi fallback `65 ms` về `RATE 0`.
+  - Bổ sung backoff mũ (`fail_rate`, `fail_streak`) nhân đôi `cooldown_cnt` (`12 → 24 → 48 → 96 → 192`, trần `DS_ADAPT_MAX_COOLDOWN = 200`) khi thử tăng tốc thất bại lặp lại cùng mức.
+- **Mở toàn dải `R0..R11` & rút gọn mã nguồn**:
+  - Gỡ bỏ `ds_hal_max_supported_rate()` và `ds_hal_mock_set_max_rate()` khỏi HAL/TX/RX (cùng trần cứng `R9` trên `c3_tx`), cho phép mọi nền tảng chạy toàn dải `R0..R11` ở cả `ADAPTIVE` và `FIXED`.
+  - Rút gọn `ds_phy.c` (`phy_wait_sof_and_edge_fast`, `phy_wait_stop_fast`, `phy_diagnose_timeout_mask`), `ds_diag.c` (`diag_ring_start`, bảng tra tên chỉ định tĩnh), và `ds_tx.c` (`tx_apply_rate_cfg`).
+
+### Ví dụ, công cụ & tài liệu
+- Thêm bộ 3 firmware mẫu `examples/esp32_devkit_c3_dual/` (`devkit_dual_core`, `c3_tx`, `c3_rx`), hỗ trợ gói `DSCH` tới `16 KB`, `/bench`, và toàn dải `R0..R11`.
+- Công cụ mở Serial Monitor trên Windows (`tools/serial_monitor_app/`) đã có sẵn trên nhánh `main` từ commit `601f048`.
+- Đồng bộ `README.md`, comments mã nguồn, và tái tạo `docs/API_LEVEL1_GUIDE.{md,pdf}` (gỡ tham chiếu `ds_hal_max_supported_rate()`).
+
+### Kết quả kiểm chứng thực tế (`ESP32-C3 TX → ESP32 DevKit v1 RX`, `16 KB`)
+- **`ADAPTIVE R11`**: leo mượt `R0:3 → R1:2 → ... → R10:2 → R11:250`, **`eff = 787.02 kbps` / `steady = 847.43 kbps`**, `168.57 ms`, **`100.00%` Raw PDR**, `0` retry, `0` lỗi, `0` fallback, `CRC-32` khớp (`0x6C9720DE`).
+- **`FIXED R11`**: **`eff = 977.8–1008.6 kbps` / `steady = 1071.9–1108.9 kbps`**, `131.5–135.7 ms`, `AppLoss = 0.00%`, `CRC-32` khớp.
+- Biên dịch sạch `0` lỗi, `0` warning trên cả 4 target (`devkit_dual_core`, `c3_tx`, `c3_rx` trên `esp32c3`, và project gốc `tf_protocol`).
+
 ## [1.1.0] - 2026-12-26
 
 ### Đã gỡ bỏ / Thay đổi (`components/ds_proto/`)
@@ -55,6 +80,7 @@ Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/
   - **Sổ tay `UM-DSAD` (`UM_DS_PROTO.pdf`, 16 trang, 8 sơ đồ vector SVG)** cùng đầy đủ tài liệu đặc tả Markdown & PDF.
 - Đã kiểm chứng biên dịch 0 lỗi, 0 warning (`-Wall -Wextra -Werror`) trên `esp32`, `esp32c3`, `esp8266` và chạy thực tế 2 chiều `ESP32-C3 ↔ ESP8266EX` (`72.52–75.73 kbps` @ `RATE 3`, `100%` PDR, `0%` App Loss).
 
+[1.2.0]: https://github.com/someunknownguythere/DSAd/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/someunknownguythere/DSAd/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/someunknownguythere/DSAd/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/someunknownguythere/DSAd/releases/tag/v1.0.0

@@ -177,17 +177,6 @@ uint32_t ds_hal_cpu_freq_mhz(void) {
 }
 
 /* Xác định bậc tốc độ tối đa an toàn tương ứng với xung nhịp CPU. */
-uint8_t ds_hal_max_supported_rate(void) {
-    uint32_t mhz = ds_hal_cpu_freq_mhz();
-    if (mhz >= 240U) {
-        return (uint8_t)(DS_RATE_COUNT - 1U); /* RATE 11 (1.67 Mbps) ở 240 MHz */
-    }
-    if (mhz >= 160U) {
-        return 9U; /* RATE 9 (833 kbps) có biên an toàn cho RISC-V/Xtensa 160 MHz */
-    }
-    return 6U;     /* RATE 6 (400 kbps) ở 80 MHz */
-}
-
 uint32_t ds_hal_us_to_cycles(uint32_t us) {
     return (uint32_t)((uint64_t)us * (uint64_t)ds_hal_cpu_freq_mhz());
 }
@@ -228,6 +217,19 @@ ds_err_t ds_hal_port_init(ds_hal_port_t *p, int pin_d, int pin_s,
     p->pin_s = pin_s;
     p->mask_d = (1UL << priv->shift_d);
     p->mask_s = (1UL << priv->shift_s);
+#if defined(GPIO_IN1_REG) && defined(GPIO_OUT1_W1TS_REG) && defined(GPIO_OUT1_W1TC_REG)
+    if (priv->bank != 0U) {
+        p->reg_in = (volatile const uint32_t *)(uintptr_t)GPIO_IN1_REG;
+        p->reg_w1ts = (volatile uint32_t *)(uintptr_t)GPIO_OUT1_W1TS_REG;
+        p->reg_w1tc = (volatile uint32_t *)(uintptr_t)GPIO_OUT1_W1TC_REG;
+    } else
+#endif
+    {
+        p->reg_in = (volatile const uint32_t *)(uintptr_t)GPIO_IN_REG;
+        p->reg_w1ts = (volatile uint32_t *)(uintptr_t)GPIO_OUT_W1TS_REG;
+        p->reg_w1tc = (volatile uint32_t *)(uintptr_t)GPIO_OUT_W1TC_REG;
+    }
+    p->cpu_mhz = ds_hal_cpu_freq_mhz();
     p->drive_low = 1U; /* Khởi động ở mức dòng lái thấp an toàn (~5 mA) theo safety_rule.md */
     p->is_rx = with_wake_isr ? 1U : 0U;
     portMUX_INITIALIZE(&priv->mux);

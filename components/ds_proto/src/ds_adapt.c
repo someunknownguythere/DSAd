@@ -34,6 +34,8 @@ void ds_adapt_init(ds_adapt_ctx_t *ctx, uint8_t fixed_mode,
     ctx->next_rate = ctx->cur_rate;
     ctx->good_streak = 0U;
     ctx->cooldown_cnt = 0U;
+    ctx->fail_rate = DS_ADAPT_NO_FAIL_RATE;
+    ctx->fail_streak = 0U;
 }
 
 uint8_t ds_adapt_on_ack(ds_adapt_ctx_t *ctx, uint8_t glitch_warn,
@@ -106,8 +108,10 @@ void ds_adapt_on_rate_commit(ds_adapt_ctx_t *ctx, uint8_t committed_rate) {
  * Xử lý khi xảy ra timeout hoặc lỗi ACK (logic Trial-Cancel):
  * - Trường hợp 1 (`next_rate > cur_rate`): gói vừa gửi là gói thử nghiệm tăng tốc (TRIAL) nhưng thất bại.
  *   Chỉ hủy đề nghị (`next_rate = cur_rate`) mà KHÔNG phạt hạ `cur_rate` vì tốc độ cũ `cur_rate` vẫn đang ổn.
- * - Trường hợp 2 (`next_rate <= cur_rate`): lỗi xảy ra ở ngay tốc độ đã cam kết -> hạ `cur_rate` xuống 1 bậc.
- * - Trong cả hai trường hợp đều đặt lại `good_streak = 0` và nạp `cooldown_cnt = 12` để tránh thử tăng lại ngay lập tức.
+ *   Nếu lặp lỗi cùng `fail_rate`, tăng `fail_streak` (tối đa 4) để nhân đôi `cooldown_cnt` (`12..192`, trần `200`).
+ * - Trường hợp 2 (`next_rate <= cur_rate`): lỗi xảy ra ở ngay tốc độ đã cam kết -> hạ `cur_rate` xuống 1 bậc
+ *   và nạp `cooldown_cnt = 12`.
+ * - Cả hai trường hợp đều đặt lại `good_streak = 0`.
  */
 uint8_t ds_adapt_on_timeout(ds_adapt_ctx_t *ctx) {
     if (ctx == NULL) {
@@ -119,18 +123,31 @@ uint8_t ds_adapt_on_timeout(ds_adapt_ctx_t *ctx) {
         return ctx->fixed_rate;
     }
 
-    /* Hủy bước thử nghiệm tăng tốc về lại cur_rate; ngược lại hạ cur_rate xuống 1 bậc. */
+    /* Hủy bước thử nghiệm tăng tốc về lại cur_rate kèm backoff mũ nếu lặp lỗi cùng mức;
+     * ngược lại hạ cur_rate xuống 1 bậc với cooldown cơ sở. */
     if (ctx->next_rate > ctx->cur_rate) {
+        uint8_t failed_r = ctx->next_rate;
         ctx->next_rate = ctx->cur_rate;
+        if (failed_r == ctx->fail_rate) {
+            if (ctx->fail_streak < 4U) {
+                ctx->fail_streak++;
+            }
+        } else {
+            ctx->fail_rate = failed_r;
+            ctx->fail_streak = 0U;
+        }
+        uint16_t cd = (uint16_t)DS_ADAPT_COOLDOWN << ctx->fail_streak;
+        ctx->cooldown_cnt = (cd > DS_ADAPT_MAX_COOLDOWN) ? (uint8_t)DS_ADAPT_MAX_COOLDOWN : (uint8_t)cd;
     } else if (ctx->cur_rate > DS_BASE_RATE_ID) {
         ctx->cur_rate--;
         ctx->next_rate = ctx->cur_rate;
+        ctx->cooldown_cnt = DS_ADAPT_COOLDOWN;
     } else {
         ctx->next_rate = DS_BASE_RATE_ID;
+        ctx->cooldown_cnt = DS_ADAPT_COOLDOWN;
     }
 
     ctx->good_streak = 0U;
-    ctx->cooldown_cnt = DS_ADAPT_COOLDOWN;
     return ctx->cur_rate;
 }
 
@@ -142,4 +159,6 @@ void ds_adapt_on_link_reset(ds_adapt_ctx_t *ctx) {
     ctx->next_rate = ctx->cur_rate;
     ctx->good_streak = 0U;
     ctx->cooldown_cnt = 0U;
+    ctx->fail_rate = DS_ADAPT_NO_FAIL_RATE;
+    ctx->fail_streak = 0U;
 }

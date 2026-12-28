@@ -53,6 +53,10 @@ typedef struct {
     int      pin_s;                            /**< Số hiệu chân GPIO cho dây Strobe (S). */
     uint32_t mask_d;                           /**< Mặt nạ bit thanh ghi GPIO của dây D (`1UL << pin_d`). */
     uint32_t mask_s;                           /**< Mặt nạ bit thanh ghi GPIO của dây S (`1UL << pin_s`). */
+    volatile const uint32_t *reg_in;           /**< Con trỏ thanh ghi đọc GPIO (NULL ở Mock). */
+    volatile uint32_t *reg_w1ts;               /**< Con trỏ thanh ghi đặt bit nguyên tử (NULL ở Mock). */
+    volatile uint32_t *reg_w1tc;               /**< Con trỏ thanh ghi xóa bit nguyên tử (NULL ở Mock). */
+    uint32_t cpu_mhz;                          /**< Tần số CPU (MHz) cache sẵn cho fast-path. */
     uint8_t  drive_low;                        /**< Giá trị cache dòng lái: 1 = thấp (~5 mA), 0 = tiêu chuẩn (~20 mA). */
     uint8_t  is_rx;                            /**< 1 nếu cổng đã gắn ngắt đánh thức (Wake ISR). */
     uint8_t  endpoint_id;                      /**< Định danh đầu cuối trong chế độ Mock (0 = Tx, 1 = Rx). */
@@ -74,9 +78,6 @@ ds_err_t ds_hal_validate_pins(int pin_d, int pin_s);
 
 /** Trả về tần số CPU hiện tại tính bằng MHz (ví dụ: 240, 160, 80). */
 uint32_t ds_hal_cpu_freq_mhz(void);
-
-/** Trả về mức tốc độ `RATE_ID` cao nhất (`0..DS_RATE_COUNT-1`) mà nền tảng hiện tại chạy ổn định. */
-uint8_t ds_hal_max_supported_rate(void);
 
 /** Quy đổi thời gian từ microsecond sang số chu kỳ CPU theo tần số hiện tại. */
 uint32_t ds_hal_us_to_cycles(uint32_t us);
@@ -131,6 +132,23 @@ void ds_hal_crit_exit(ds_hal_port_t *p);
  * ========================================================================= */
 /** Đọc giá trị bộ đếm chu kỳ CPU 32-bit hiện tại (tự quay vòng theo modulo 2^32). */
 uint32_t ds_hal_get_cycles(void);
+
+#if defined(ESP_PLATFORM) && !defined(DS_PROTO_USE_MOCK)
+#  include "esp_cpu.h"
+DS_ALWAYS_INLINE uint32_t ds_hal_fast_cycles(void) {
+    return (uint32_t)esp_cpu_get_cycle_count();
+}
+#elif defined(ESP8266) && !defined(DS_PROTO_USE_MOCK)
+DS_ALWAYS_INLINE uint32_t ds_hal_fast_cycles(void) {
+    uint32_t c;
+    __asm__ __volatile__("rsr %0, ccount" : "=a"(c));
+    return c;
+}
+#else
+DS_ALWAYS_INLINE uint32_t ds_hal_fast_cycles(void) {
+    return ds_hal_get_cycles();
+}
+#endif
 /** Chờ tích cực (busy-wait) cho đến khi bộ đếm chu kỳ đạt hoặc vượt `target_cycles` (xử lý đúng wrap-around). */
 void     ds_hal_wait_until(uint32_t target_cycles);
 /** Trễ chính xác theo microsecond (busy-wait). */
@@ -186,7 +204,6 @@ typedef enum {
 
 void     ds_hal_mock_reset(void);
 void     ds_hal_mock_set_cpu_freq_mhz(uint32_t mhz);
-void     ds_hal_mock_set_max_rate(uint8_t max_rate_id);
 void     ds_hal_mock_set_fault(ds_mock_fault_t fault, uint32_t target_frame_idx,
                                uint32_t param);
 void     ds_hal_mock_clear_faults(void);

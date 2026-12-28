@@ -79,7 +79,7 @@ static tx_envelope_ctx_t s_env_ctx;
 static uint8_t  s_warmup_pkts = DEFAULT_WARMUP_PKT;
 static uint8_t  s_fixed_mode  = 0U;                 /* 0 = ADAPTIVE, 1 = FIXED */
 static uint8_t  s_fixed_rate  = 3U;                 /* RATE 3 mặc định nếu chuyển sang FIXED */
-static uint8_t  s_max_rate    = DS_RATE_COUNT - 1U; /* Kẹp theo năng lực HAL & RX */
+static uint8_t  s_max_rate    = DS_RATE_COUNT - 1U; /* Mở toàn dải R0..R11 */
 static uint8_t  s_next_sid    = 1U;                 /* Mã phiên 1..255 xoay vòng */
 
 /* Đưa 2 chân tín hiệu về trạng thái nghỉ an toàn INPUT + PULL-UP (dòng lái thấp). */
