@@ -33,8 +33,8 @@ typedef struct {
     int      pin_d;            /**< Chân GPIO cho dây Data (D), do ứng dụng chỉ định. */
     int      pin_s;            /**< Chân GPIO cho dây Strobe (S), do ứng dụng chỉ định. */
     uint8_t  fixed_rate_mode;  /**< 0 = tự động thích nghi tốc độ, 1 = khóa cứng tại `fixed_rate_id`. */
-    uint8_t  fixed_rate_id;    /**< Mức tốc độ cố định (0..11) khi `fixed_rate_mode == 1`. */
-    uint8_t  max_rate_id;      /**< Trần tốc độ tối đa (0..11), sẽ bị giới hạn thêm bởi phần cứng HAL. */
+    uint8_t  fixed_rate_id;    /**< Mức tốc độ cố định (0..13) khi `fixed_rate_mode == 1`. */
+    uint8_t  max_rate_id;      /**< Trần tốc độ tối đa (0..13). */
     bool     enable_trace;     /**< `true` để bật bộ đệm vòng ghi vết chẩn đoán trong RAM. */
     /**
      * Callback tùy chọn cung cấp payload theo offset byte tuyệt đối (dùng với `ds_tx_send_stream()`).
@@ -77,8 +77,8 @@ ds_err_t ds_tx_deinit(ds_tx_handle_t handle);
  *
  * @param handle          Handle Tx hợp lệ.
  * @param fixed_rate_mode 0 = tự động thích nghi, 1 = khóa tốc độ cố định.
- * @param fixed_rate_id   Mức tốc độ khóa cứng (0..11) khi `fixed_rate_mode == 1`.
- * @param max_rate_id     Trần tốc độ tối đa (0..11), tự động kẹp theo khả năng phần cứng HAL.
+ * @param fixed_rate_id   Mức tốc độ khóa cứng (0..13) khi `fixed_rate_mode == 1`.
+ * @param max_rate_id     Trần tốc độ tối đa (0..13).
  * @return `DS_OK` nếu thành công, `DS_ERR_ARG` nếu tham số không hợp lệ.
  */
 ds_err_t ds_tx_set_rate_cfg(ds_tx_handle_t handle, uint8_t fixed_rate_mode,

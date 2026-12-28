@@ -1,7 +1,7 @@
 /* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_config_priv.h
- * @brief Các hằng số thời gian nội bộ và giao diện tra cứu bảng cấu hình tốc độ (RATE 0..11).
+ * @brief Các hằng số thời gian nội bộ và giao diện tra cứu bảng cấu hình tốc độ (RATE 0..13).
  *
  * Vai trò trong kiến trúc 4 tầng:
  * - Thuộc Tầng 2 (Cấu hình PHY & Tham số thời gian), dùng nội bộ bởi PHY (`ds_phy.c`),
@@ -79,7 +79,7 @@ uint32_t ds_config_guard_rx_us(uint8_t rate_id);
 uint32_t ds_config_guard_tx_us(uint8_t rate_id);
 
 /**
- * @brief Kiểm chứng toàn bộ 6 nhóm bất biến an toàn thời gian (toàn cục và từng mức RATE 0..11, mục B5).
+ * @brief Kiểm chứng toàn bộ 6 nhóm bất biến an toàn thời gian (toàn cục và từng mức RATE 0..13, mục B5).
  *
  * @return `true` nếu mọi bất đẳng thức an toàn và tham số hồ sơ đều thỏa mãn, ngược lại `false`.
  */

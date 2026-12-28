@@ -60,7 +60,7 @@
 #define CLI_MAX_LEN        16384U
 #define DSCH_HDR_LEN       8U
 #define WARMUP_PKT_BYTES   16U              /* Kích thước 1 gói ở tốc độ nền RATE 0 */
-#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 12 gói giả = số lượng mode RATE 0..11 */
+#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 14 gói giả = số lượng mode RATE 0..13 */
 #define MAX_WARMUP_PKT     32U
 
 /* Ngữ cảnh tĩnh truyền vào callback streaming `tx_fill_cb()`. */
@@ -163,8 +163,8 @@ static void print_help(void)
     printf("  /status         : Xem cau hinh mode, warmup, toc do\n");
     printf("  /warmup <0..32> : So goi gia thich nghi truoc khi gui (mac dinh %u)\n",
            (unsigned)DEFAULT_WARMUP_PKT);
-    printf("  /rate <0..11>   : Dat tran toc do cho che do ADAPTIVE\n");
-    printf("  /fixed <0..11>  : Khoa cung toc do (che do FIXED)\n");
+    printf("  /rate <0..13>   : Dat tran toc do cho che do ADAPTIVE\n");
+    printf("  /fixed <0..13>  : Khoa cung toc do (che do FIXED)\n");
     printf("  /auto           : Quay ve che do ADAPTIVE\n");
 }
 

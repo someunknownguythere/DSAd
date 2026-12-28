@@ -42,15 +42,15 @@ static const uint32_t DSCH_HDR_LEN     = 8U;
 static const uint16_t MAX_MSG_LEN      = 16384U;
 static const uint16_t WARMUP_PKT_BYTES = 16U;
 
-/* Bảng tốc độ bit thô (kbps) & T_hold (0.01 µs) tương ứng RATE 0..11 để hiển thị. */
+/* Bảng tốc độ bit thô (kbps) & T_hold (0.01 µs) tương ứng RATE 0..13 để hiển thị. */
 static const uint16_t RATE_RAW_KBPS[DS_RATE_COUNT] = {
-  25U, 50U, 80U, 125U, 200U, 300U, 400U, 500U, 667U, 833U, 1110U, 1670U
+  25U, 50U, 80U, 125U, 200U, 300U, 400U, 500U, 667U, 833U, 1110U, 1670U, 2000U, 2500U
 };
 static const uint16_t RATE_THOLD_X100_US[DS_RATE_COUNT] = {
-  4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U
+  4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U, 50U, 40U
 };
 static const uint8_t RATE_MAX_PAYLOAD[DS_RATE_COUNT] = {
-  16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U
+  16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U, 64U, 64U
 };
 
 static ds_rx_handle_t s_rx = NULL;

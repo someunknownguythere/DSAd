@@ -54,20 +54,20 @@
 #define CLI_MAX_LEN        16384U
 #define DSCH_HDR_LEN       8U
 #define WARMUP_PKT_BYTES   16U
-#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 12 gói giả = số bậc RATE 0..11 */
+#define DEFAULT_WARMUP_PKT DS_RATE_COUNT    /* Mặc định 14 gói giả = số bậc RATE 0..13 */
 #define MAX_WARMUP_PKT     32U
 #define BENCH_DEFAULT_LEN  4096U
 #define RX_WAIT_SLICE_MS   500U
 
 /* Bảng thông số tốc độ thô (kbps), T_hold (0.01 µs) và max payload để hiển thị báo cáo RX. */
 static const uint16_t RATE_RAW_KBPS[DS_RATE_COUNT] = {
-    25U, 50U, 80U, 125U, 200U, 300U, 400U, 500U, 667U, 833U, 1110U, 1670U
+    25U, 50U, 80U, 125U, 200U, 300U, 400U, 500U, 667U, 833U, 1110U, 1670U, 2000U, 2500U
 };
 static const uint16_t RATE_THOLD_X100_US[DS_RATE_COUNT] = {
-    4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U
+    4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U, 50U, 40U
 };
 static const uint8_t RATE_MAX_PAYLOAD[DS_RATE_COUNT] = {
-    16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U
+    16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U, 64U, 64U
 };
 
 /* Ngữ cảnh tĩnh truyền cho callback streaming `tx_fill_cb()` của phía TX. */
@@ -87,7 +87,7 @@ static tx_envelope_ctx_t s_env_ctx;
 static uint8_t           s_warmup_pkts = DEFAULT_WARMUP_PKT;
 static uint8_t           s_fixed_mode  = 0U;                 /* 0 = ADAPTIVE, 1 = FIXED */
 static uint8_t           s_fixed_rate  = 3U;
-static uint8_t           s_max_rate    = DS_RATE_COUNT - 1U; /* Trần RATE 11 ở 240 MHz */
+static uint8_t           s_max_rate    = DS_RATE_COUNT - 1U; /* Trần RATE 13 ở 240 MHz */
 static uint8_t           s_next_sid    = 1U;
 
 /* Trạng thái & bộ đệm tĩnh của phía RX (Core 1). */
@@ -387,8 +387,8 @@ static void print_help(void)
     printf("  /status           : Xem cau hinh TX/RX va mode hien tai\n");
     printf("  /warmup <0..32>   : So goi gia thich nghi truoc payload (mac dinh %u)\n",
            (unsigned)DEFAULT_WARMUP_PKT);
-    printf("  /rate <0..11>     : Dat tran toc do ADAPTIVE\n");
-    printf("  /fixed <0..11>    : Khoa cung toc do (FIXED)\n");
+    printf("  /rate <0..13>     : Dat tran toc do ADAPTIVE\n");
+    printf("  /fixed <0..13>    : Khoa cung toc do (FIXED)\n");
     printf("  /auto             : Quay ve ADAPTIVE\n");
     printf("  /bench [1..16384] : Gui chuoi ASCII kiem thu (mac dinh %u B)\n",
            (unsigned)BENCH_DEFAULT_LEN);

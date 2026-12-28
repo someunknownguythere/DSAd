@@ -38,7 +38,7 @@ typedef struct ds_tx_ctx_s {
     ds_tx_config_t cfg;       /* Cấu hình phiên truyền do ứng dụng cung cấp */
     ds_adapt_ctx_t adapt;     /* Bộ điều khiển thích ứng tốc độ (Rate Adaptation) */
     ds_trace_buf_t trace;     /* Bộ đệm nhật ký chẩn đoán sự kiện */
-    uint8_t        max_rate;  /* Tốc độ tối đa cho phép (0..DS_RATE_COUNT-1, mặc định R11) */
+    uint8_t        max_rate;  /* Tốc độ tối đa cho phép (0..DS_RATE_COUNT-1, mặc định R13) */
 } ds_tx_ctx_t;
 
 /* Ghi một bản ghi chẩn đoán (trace) kèm dấu thời gian hiện tại. */
@@ -444,7 +444,7 @@ cleanup:
     return result;
 }
 
-/* Kẹp dải tốc độ hợp lệ [0..R11] và đồng bộ lại cấu hình thích ứng cho handle Tx. */
+/* Kẹp dải tốc độ hợp lệ [0..R13] và đồng bộ lại cấu hình thích ứng cho handle Tx. */
 static void tx_apply_rate_cfg(ds_tx_ctx_t *ctx, uint8_t fixed_rate_mode,
                               uint8_t fixed_rate_id, uint8_t max_rate_id) {
     const uint8_t rate_cap = (uint8_t)(DS_RATE_COUNT - 1U);

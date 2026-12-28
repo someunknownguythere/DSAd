@@ -1,11 +1,11 @@
 /* Giao thức DSAd — Data Strobe Adaptive Transfer protocol (thư viện ds_proto) */
 /**
  * @file ds_config.c
- * @brief Bảng cấu hình 12 mức tốc độ vật lý, quy đổi chu kỳ CPU động và kiểm chứng bất biến thời gian.
+ * @brief Bảng cấu hình 14 mức tốc độ vật lý, quy đổi chu kỳ CPU động và kiểm chứng bất biến thời gian.
  *
  * Vai trò trong kiến trúc 4 tầng:
  * - Thuộc Tầng 2 (PHY & Cấu hình thời gian).
- * - Lưu trữ bảng `s_rate_table[0..11]` từ 25 kbps (RATE 0, 40 us/bit) đến 1.67 Mbps (RATE 11, 0.60 us/bit).
+ * - Lưu trữ bảng `s_rate_table[0..13]` từ 25 kbps (RATE 0, 40 us/bit) đến 2.50 Mbps (RATE 13, 0.40 us/bit).
  * - Thực hiện thuật toán quy đổi động từ `hold_ns` + `cpu_freq_mhz` sang chu kỳ CPU cho từng nền tảng
  *   (ESP32 240 MHz, ESP32-C3 160 MHz, ESP8266 80 MHz, Mock,...) và xác minh 6 bất biến an toàn thời gian
  *   nhằm đảm bảo không xảy ra xung đột bus bán song công hay chết khóa (deadlock) giữa Tx và Rx.
@@ -54,6 +54,12 @@ static ds_rate_profile_t s_rate_table[DS_RATE_COUNT] = {
     /* RATE 11: T_hold = 0.60 us (~1.67 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
     { .hold_ns = 600U,   .hold_cycles = 144U,  .win_start_cycles = 29U,   .win_step_cycles = 0U,
       .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
+    /* RATE 12: T_hold = 0.50 us (~2.00 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+    { .hold_ns = 500U,   .hold_cycles = 120U,  .win_start_cycles = 24U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
+    /* RATE 13: T_hold = 0.40 us (~2.50 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+    { .hold_ns = 400U,   .hold_cycles = 96U,   .win_start_cycles = 19U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
 };
 
 /* Tần số CPU hiện đang được dùng để tính các giá trị chu kỳ trong `s_rate_table`. */
@@ -67,13 +73,13 @@ static uint32_t ds_ceil_us_from_ns(uint64_t ns) {
 /*
  * Thuật toán quy đổi động chu kỳ CPU từ `hold_ns` và `cpu_freq_mhz`:
  * 1. Bỏ qua nếu `cpu_freq_mhz == 0` hoặc trùng tần số đã cấu hình (đảm bảo idempotent).
- * 2. Với mỗi mức tốc độ 0..11:
+ * 2. Với mỗi mức tốc độ 0..13:
  *    - `hold_cycles = round(hold_ns * cpu_freq_mhz / 1000)` (cộng 500 trước khi chia 1000 để làm tròn gần nhất).
  *      Kẹp tối thiểu 4 chu kỳ để vòng chờ phần cứng luôn hợp lệ ngay cả ở tần số thấp.
  *    - Nếu `vote_n > 1`: `win_start_cycles = round(hold_cycles * 15%)`, `win_span = floor(hold_cycles * 40%)`
  *      để trải đều `vote_n` mẫu trong khoảng ổn định [15% .. 55%] của bit, và `win_step_cycles = win_span / (vote_n - 1)`.
  *    - Nếu `vote_n == 1`: lấy mẫu đơn tại `win_start_cycles = round(hold_cycles * 20%)`, `win_step_cycles = 0`
- *      (cộng trễ đọc APB GPIO tự nhiên để mẫu rơi quanh giữa bit ở RATE 8..11).
+ *      (cộng trễ đọc APB GPIO tự nhiên để mẫu rơi quanh giữa bit ở RATE 8..13).
  */
 void ds_config_init(uint32_t cpu_freq_mhz) {
     if (cpu_freq_mhz == 0U || cpu_freq_mhz == s_configured_mhz) {
@@ -144,7 +150,7 @@ uint32_t ds_config_guard_tx_us(uint8_t rate_id) {
  *  - `T_rx_fallback_base < T_tx_re_wake_delay`: đảm bảo Rx đã hạ về RATE 0 TRƯỚC khi Tx phát lại Wake.
  *  - `T_rx_session_timeout < T_tx_session_abort`: Rx kết thúc phiên trước khi Tx từ bỏ hoàn toàn.
  *
- * Với mỗi mức tốc độ `r` từ 0..11, kiểm tra tính hợp lệ của hồ sơ (`vote_n` lẻ >= 1: 1, 3, 5, 7 hoặc 9,
+ * Với mỗi mức tốc độ `r` từ 0..13, kiểm tra tính hợp lệ của hồ sơ (`vote_n` lẻ >= 1: 1, 3, 5, 7 hoặc 9,
  * `vote_thresh = vote_n/2 + 1`, `max_payload` hợp lệ) và 5 bất biến theo từng tốc độ:
  *  - Bất biến 1: `T_guard_rx(R) <= T_rx_ack_deadline < T_tx_ack_timeout`
  *                (Rx kịp đổi chiều gửi ACK trước deadline, và deadline phải nhỏ hơn timeout chờ ACK của Tx).
