@@ -12,8 +12,9 @@
  * 3. `RX_STATE_WAIT_DATA` / `RX_STATE_WAIT_DATA_TRIAL`:
  *    - Thu khung dữ liệu, cập nhật `t_data_start_us` (khung đầu) và `t_end_us` (lần đầu nhận `DATA_EOF`).
  *    - Quy tắc A4 (`DEADLINE_MISS` 400 µs): kiểm tra hạn chót trước và sau khoảng guard trước khi phát ACK.
- *    - Cơ chế TRIAL: khi chuyển tốc độ, thử nghe ở `r_trial` trong `800 µs` (`DS_T_RX_COMMIT_US`);
- *      có bất kỳ SOF nào -> chốt `r_old = r_trial` (commit); hết `800 µs` không thấy SOF -> Auto-Revert về `r_old`.
+ *    - Cơ chế TRIAL an toàn: khi chuyển tốc độ, thử nghe ở `r_trial` trong `800 µs` (`DS_T_RX_COMMIT_US`);
+ *      chỉ chốt `r_old = r_trial` khi khung tăng tốc hợp lệ (`err == DS_OK`) hoặc khi đang hạ tốc độ (`r_trial < r_old`);
+ *      nếu tăng tốc lỗi khung đầu hoặc quá `800 µs` -> Auto-Revert về `r_old` để đón retry.
  *    - Fallback về tốc độ nền `RATE 0` sau `50 ms` im lặng (`DS_T_RX_FALLBACK_BASE_MS`).
  * 4. `RX_STATE_EOF_LINGER` (`10 ms`): nán lại sau `DATA_EOF` để nhận `CTRL_STATS`, phản hồi lại
  *    bản sao `DATA_EOF` nếu Tx mất ACK (tuyệt đối KHÔNG sửa `t_end_us`), hoặc đón Wake của phiên mới.
@@ -449,12 +450,22 @@ ds_err_t ds_rx_receive_session(ds_rx_handle_t handle, uint32_t wait_wake_ms,
             }
 
             if (is_trial) {
-                /* TRIAL commit: chỉ cần bắt được SOF trong cửa sổ 800 µs (dù gói sau đó lỗi CRC hay hợp lệ)
-                 * nghĩa là Tx đã chuyển sang r_trial -> chốt `r_old = r_trial`. */
-                r_old = r_trial;
-                rx_log(ctx, DS_EV_RX_TRIAL_COMMIT, r_old,
-                       ctx->expected_seq, err, 0U, 0U);
-                state = RX_STATE_WAIT_DATA;
+                if (err == DS_OK || r_trial < r_old) {
+                    /* Chỉ chốt r_trial khi khung thử nghiệm hợp lệ (hoặc đang hạ tốc độ). */
+                    r_old = r_trial;
+                    rx_log(ctx, DS_EV_RX_TRIAL_COMMIT, r_old,
+                           ctx->expected_seq, err, 0U, 0U);
+                    state = RX_STATE_WAIT_DATA;
+                } else {
+                    /* Tăng tốc thất bại ngay khung DATA đầu tiên: giữ nguyên r_old để đón retry ở r_old. */
+                    ctx->stats.trial_reverts++;
+                    rx_count_error(ctx, err, &m);
+                    rx_log(ctx, DS_EV_RX_TRIAL_REVERT, r_trial,
+                           ctx->expected_seq, err, (uint8_t)m.glitch_count, r_old);
+                    state = RX_STATE_WAIT_DATA;
+                    (void)ds_phy_idle_qualify(&ctx->port, r_old, 2000U);
+                    continue;
+                }
             }
 
             if (err != DS_OK) {
@@ -607,10 +618,10 @@ ds_err_t ds_rx_init(const ds_rx_config_t *cfg, ds_rx_handle_t *out_handle) {
     }
 
     ctx->cfg = *cfg;
-    uint8_t hal_max = ds_hal_max_supported_rate();
-    ctx->max_rate = (cfg->fixed_rate_mode != 0U && cfg->fixed_rate_id < hal_max)
+    const uint8_t rate_cap = (uint8_t)(DS_RATE_COUNT - 1U);
+    ctx->max_rate = (cfg->fixed_rate_mode != 0U && cfg->fixed_rate_id < rate_cap)
                         ? cfg->fixed_rate_id
-                        : hal_max;
+                        : rate_cap;
     ds_diag_init(&ctx->trace, cfg->enable_trace, ds_hal_time_us());
 
     *out_handle = ctx;

@@ -85,7 +85,7 @@ typedef enum {
  * @brief Hồ sơ tham số vật lý cho từng mức tốc độ (RATE 0..11).
  *
  * Bất biến (invariants):
- * - `vote_n` phải là số lẻ >= 3 (3, 5, 7 hoặc 9).
+ * - `vote_n` phải là số lẻ >= 1 (1, 3, 5, 7 hoặc 9).
  * - `vote_thresh == (vote_n / 2) + 1`.
  * - `hold_cycles`, `win_start_cycles`, `win_step_cycles` được quy đổi động từ `hold_ns`
  *   theo tần số CPU thực tế thông qua `ds_config_init()`.
@@ -93,10 +93,10 @@ typedef enum {
 typedef struct {
     uint32_t hold_ns;           /**< Thời gian giữ mỗi bit danh định `T_hold` (nanosecond). */
     uint32_t hold_cycles;       /**< Số chu kỳ CPU ứng với `T_hold`, quy đổi động qua `ds_hal_cpu_freq_mhz()`. */
-    uint32_t win_start_cycles;  /**< Điểm bắt đầu cửa sổ lấy mẫu (20% của `hold_cycles`, bỏ qua sườn lên/dao động). */
-    uint32_t win_step_cycles;   /**< Bước nhảy chu kỳ giữa các mẫu bỏ phiếu trong dải [20%..75%] của `hold_cycles`. */
-    uint8_t  vote_n;            /**< Số lần lấy mẫu lẻ cho bỏ phiếu đa số: 9, 7, 5 hoặc 3. */
-    uint8_t  vote_thresh;       /**< Ngưỡng thắng đa số (> N/2): tương ứng 5, 4, 3 hoặc 2. */
+    uint32_t win_start_cycles;  /**< Điểm bắt đầu lấy mẫu: 15% của `hold_cycles` (`vote_n > 1`) hoặc 20% (`vote_n == 1`). */
+    uint32_t win_step_cycles;   /**< Bước nhảy chu kỳ giữa các mẫu bỏ phiếu trong dải [15%..55%] (`0` khi `vote_n == 1`). */
+    uint8_t  vote_n;            /**< Số lần lấy mẫu lẻ cho bỏ phiếu đa số: 9, 7, 5, 3 hoặc 1. */
+    uint8_t  vote_thresh;       /**< Ngưỡng thắng đa số (> N/2): tương ứng 5, 4, 3, 2 hoặc 1. */
     uint8_t  drive_low;         /**< 1 = dòng lái thấp (~5 mA, chống rung dây dài), 0 = dòng tiêu chuẩn (~20 mA). */
     uint8_t  max_payload;       /**< Payload tối đa mỗi khung: 16B (RATE 0..5), 32B (6..8), 64B (9..11). */
 } ds_rate_profile_t;

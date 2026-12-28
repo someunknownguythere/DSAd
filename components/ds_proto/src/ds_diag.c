@@ -73,10 +73,21 @@ DS_IRAM_ATTR void ds_diag_log(ds_trace_buf_t *buf, int64_t now_us, uint8_t ev,
     buf->total_ev++;
 }
 
+/* Tính chỉ số slot cũ nhất khi trích xuất `n` sự kiện gần nhất từ bộ đệm vòng. */
+static uint32_t diag_ring_start(const ds_trace_buf_t *buf, size_t n) {
+    if (buf->count < DS_TRACE_CAPACITY) {
+        return (uint32_t)(buf->count - (uint32_t)n);
+    }
+    return (buf->head + (uint32_t)(DS_TRACE_CAPACITY - n)) % DS_TRACE_CAPACITY;
+}
+
+static const char *diag_lookup_name(const char *const *tbl, size_t tbl_len,
+                                    uint32_t idx, const char *fallback) {
+    return (idx < tbl_len && tbl[idx] != NULL) ? tbl[idx] : fallback;
+}
+
 /*
  * Trích xuất `to_copy = min(count, max_items)` sự kiện gần nhất theo thứ tự thời gian tăng dần (cũ -> mới):
- * - Nếu bộ đệm chưa vòng (`count < 256`): bắt đầu từ `count - to_copy`.
- * - Nếu bộ đệm đã vòng (`count == 256`): `head` là vị trí cũ nhất, lùi `to_copy` từ `head` bằng phép cộng modulo 256.
  */
 size_t ds_diag_snapshot(const ds_trace_buf_t *buf, ds_trace_event_t *out,
                         size_t max_items) {
@@ -85,99 +96,104 @@ size_t ds_diag_snapshot(const ds_trace_buf_t *buf, ds_trace_event_t *out,
     }
 
     size_t to_copy = (buf->count < max_items) ? (size_t)buf->count : max_items;
-    uint32_t start_idx;
-    if (buf->count < DS_TRACE_CAPACITY) {
-        start_idx = (uint32_t)(buf->count - (uint32_t)to_copy);
-    } else {
-        start_idx = (buf->head + (uint32_t)(DS_TRACE_CAPACITY - to_copy)) % DS_TRACE_CAPACITY;
-    }
-
+    uint32_t start_idx = diag_ring_start(buf, to_copy);
     for (size_t i = 0U; i < to_copy; i++) {
         out[i] = buf->events[(start_idx + (uint32_t)i) % DS_TRACE_CAPACITY];
     }
     return to_copy;
 }
 
+static const char *const s_err_names[] = {
+    [DS_OK]                  = "OK",
+    [DS_ERR_ARG]             = "ERR_ARG",
+    [DS_ERR_UNSAFE_PIN]      = "ERR_UNSAFE_PIN",
+    [DS_ERR_NO_MEM]          = "ERR_NO_MEM",
+    [DS_ERR_WAKE_DETECTED]   = "ERR_WAKE_DETECTED",
+    [DS_ERR_TIMEOUT_WAKE]    = "ERR_TIMEOUT_WAKE",
+    [DS_ERR_TIMEOUT_SOF]     = "ERR_TIMEOUT_SOF",
+    [DS_ERR_TIMEOUT_BIT]     = "ERR_TIMEOUT_BIT",
+    [DS_ERR_TIMEOUT_STOP]    = "ERR_TIMEOUT_STOP",
+    [DS_ERR_TIMEOUT_SESSION] = "ERR_TIMEOUT_SESSION",
+    [DS_ERR_LINK_LOST]       = "ERR_LINK_LOST",
+    [DS_ERR_DS_VIOLATION]    = "ERR_DS_VIOLATION",
+    [DS_ERR_GLITCH_FLOOD]    = "ERR_GLITCH_FLOOD",
+    [DS_ERR_BAD_LEN]         = "ERR_BAD_LEN",
+    [DS_ERR_BAD_CRC]         = "ERR_BAD_CRC",
+    [DS_ERR_BAD_ECHO]        = "ERR_BAD_ECHO",
+    [DS_ERR_DEADLINE_MISS]   = "ERR_DEADLINE_MISS",
+    [DS_ERR_MAX_RETRIES]     = "ERR_MAX_RETRIES",
+    [DS_ERR_WIRE_OPEN_D]     = "ERR_WIRE_OPEN_D",
+    [DS_ERR_WIRE_OPEN_S]     = "ERR_WIRE_OPEN_S",
+};
+
+static const char *const s_ev_names[] = {
+    [DS_EV_NONE]             = "NONE",
+    [DS_EV_TX_WAKE]          = "TX_WAKE",
+    [DS_EV_TX_SYNC]          = "TX_SYNC",
+    [DS_EV_TX_SEND]          = "TX_SEND",
+    [DS_EV_TX_ACK_OK]        = "TX_ACK_OK",
+    [DS_EV_TX_ACK_ERR]       = "TX_ACK_ERR",
+    [DS_EV_TX_RETRY]         = "TX_RETRY",
+    [DS_EV_TX_RECOVER]       = "TX_RECOVER",
+    [DS_EV_TX_STATS]         = "TX_STATS",
+    [DS_EV_TX_DONE]          = "TX_DONE",
+    [DS_EV_RX_WAKE]          = "RX_WAKE",
+    [DS_EV_RX_FALSE_WAKE]    = "RX_FALSE_WAKE",
+    [DS_EV_RX_SYNC]          = "RX_SYNC",
+    [DS_EV_RX_DATA_OK]       = "RX_DATA_OK",
+    [DS_EV_RX_ACK_TX]        = "RX_ACK_TX",
+    [DS_EV_RX_DEADLINE_MISS] = "RX_DEADLINE_MISS",
+    [DS_EV_RX_TRIAL_START]   = "RX_TRIAL_START",
+    [DS_EV_RX_TRIAL_COMMIT]  = "RX_TRIAL_COMMIT",
+    [DS_EV_RX_TRIAL_REVERT]  = "RX_TRIAL_REVERT",
+    [DS_EV_RX_BASE_FALLBACK] = "RX_BASE_FALLBACK",
+    [DS_EV_RX_STATS]         = "RX_STATS",
+    [DS_EV_RX_DONE]          = "RX_DONE",
+    [DS_EV_WAKE_DET]         = "WAKE_DET",
+    [DS_EV_ERR]              = "ERR",
+};
+
+static const char *const s_tx_state_names[] = {
+    [TX_STATE_IDLE]         = "TX_IDLE",
+    [TX_STATE_WAKE_SYNC]    = "TX_WAKE_SYNC",
+    [TX_STATE_SEND_DATA]    = "TX_SEND_DATA",
+    [TX_STATE_WAIT_ACK]     = "TX_WAIT_ACK",
+    [TX_STATE_RETRY_WAIT]   = "TX_RETRY_WAIT",
+    [TX_STATE_RECOVER_BASE] = "TX_RECOVER_BASE",
+    [TX_STATE_DONE]         = "TX_DONE",
+};
+
+static const char *const s_rx_state_names[] = {
+    [RX_STATE_IDLE]               = "RX_IDLE",
+    [RX_STATE_WAIT_SYNC]          = "RX_WAIT_SYNC",
+    [RX_STATE_WAIT_DATA]          = "RX_WAIT_DATA",
+    [RX_STATE_SEND_ACK]           = "RX_SEND_ACK",
+    [RX_STATE_WAIT_DATA_TRIAL]    = "RX_WAIT_DATA_TRIAL",
+    [RX_STATE_WAIT_BASE_RECOVERY] = "RX_WAIT_BASE_RECOVERY",
+    [RX_STATE_EOF_LINGER]         = "RX_EOF_LINGER",
+};
+
 const char *ds_diag_err_name(ds_err_t err) {
-    switch (err) {
-        case DS_OK:                  return "OK";
-        case DS_ERR_ARG:             return "ERR_ARG";
-        case DS_ERR_UNSAFE_PIN:      return "ERR_UNSAFE_PIN";
-        case DS_ERR_NO_MEM:          return "ERR_NO_MEM";
-        case DS_ERR_WAKE_DETECTED:   return "ERR_WAKE_DETECTED";
-        case DS_ERR_TIMEOUT_WAKE:    return "ERR_TIMEOUT_WAKE";
-        case DS_ERR_TIMEOUT_SOF:     return "ERR_TIMEOUT_SOF";
-        case DS_ERR_TIMEOUT_BIT:     return "ERR_TIMEOUT_BIT";
-        case DS_ERR_TIMEOUT_STOP:    return "ERR_TIMEOUT_STOP";
-        case DS_ERR_TIMEOUT_SESSION: return "ERR_TIMEOUT_SESSION";
-        case DS_ERR_LINK_LOST:       return "ERR_LINK_LOST";
-        case DS_ERR_DS_VIOLATION:    return "ERR_DS_VIOLATION";
-        case DS_ERR_GLITCH_FLOOD:    return "ERR_GLITCH_FLOOD";
-        case DS_ERR_BAD_LEN:         return "ERR_BAD_LEN";
-        case DS_ERR_BAD_CRC:         return "ERR_BAD_CRC";
-        case DS_ERR_BAD_ECHO:        return "ERR_BAD_ECHO";
-        case DS_ERR_DEADLINE_MISS:   return "ERR_DEADLINE_MISS";
-        case DS_ERR_MAX_RETRIES:     return "ERR_MAX_RETRIES";
-        case DS_ERR_WIRE_OPEN_D:     return "ERR_WIRE_OPEN_D";
-        case DS_ERR_WIRE_OPEN_S:     return "ERR_WIRE_OPEN_S";
-        default:                     return "ERR_UNKNOWN";
+    if ((int)err < 0) {
+        return "ERR_UNKNOWN";
     }
+    return diag_lookup_name(s_err_names, sizeof(s_err_names) / sizeof(s_err_names[0]),
+                            (uint32_t)err, "ERR_UNKNOWN");
 }
 
 const char *ds_diag_ev_name(uint8_t ev) {
-    switch ((ds_trace_ev_t)ev) {
-        case DS_EV_NONE:             return "NONE";
-        case DS_EV_TX_WAKE:          return "TX_WAKE";
-        case DS_EV_TX_SYNC:          return "TX_SYNC";
-        case DS_EV_TX_SEND:          return "TX_SEND";
-        case DS_EV_TX_ACK_OK:        return "TX_ACK_OK";
-        case DS_EV_TX_ACK_ERR:       return "TX_ACK_ERR";
-        case DS_EV_TX_RETRY:         return "TX_RETRY";
-        case DS_EV_TX_RECOVER:       return "TX_RECOVER";
-        case DS_EV_TX_STATS:         return "TX_STATS";
-        case DS_EV_TX_DONE:          return "TX_DONE";
-        case DS_EV_RX_WAKE:          return "RX_WAKE";
-        case DS_EV_RX_FALSE_WAKE:    return "RX_FALSE_WAKE";
-        case DS_EV_RX_SYNC:          return "RX_SYNC";
-        case DS_EV_RX_DATA_OK:       return "RX_DATA_OK";
-        case DS_EV_RX_ACK_TX:        return "RX_ACK_TX";
-        case DS_EV_RX_DEADLINE_MISS: return "RX_DEADLINE_MISS";
-        case DS_EV_RX_TRIAL_START:   return "RX_TRIAL_START";
-        case DS_EV_RX_TRIAL_COMMIT:  return "RX_TRIAL_COMMIT";
-        case DS_EV_RX_TRIAL_REVERT:  return "RX_TRIAL_REVERT";
-        case DS_EV_RX_BASE_FALLBACK: return "RX_BASE_FALLBACK";
-        case DS_EV_RX_STATS:         return "RX_STATS";
-        case DS_EV_RX_DONE:          return "RX_DONE";
-        case DS_EV_WAKE_DET:         return "WAKE_DET";
-        case DS_EV_ERR:              return "ERR";
-        default:                     return "EV_UNKNOWN";
-    }
+    return diag_lookup_name(s_ev_names, sizeof(s_ev_names) / sizeof(s_ev_names[0]),
+                            (uint32_t)ev, "EV_UNKNOWN");
 }
 
 const char *ds_diag_tx_state_name(uint8_t state) {
-    switch ((ds_tx_state_t)state) {
-        case TX_STATE_IDLE:         return "TX_IDLE";
-        case TX_STATE_WAKE_SYNC:    return "TX_WAKE_SYNC";
-        case TX_STATE_SEND_DATA:    return "TX_SEND_DATA";
-        case TX_STATE_WAIT_ACK:     return "TX_WAIT_ACK";
-        case TX_STATE_RETRY_WAIT:   return "TX_RETRY_WAIT";
-        case TX_STATE_RECOVER_BASE: return "TX_RECOVER_BASE";
-        case TX_STATE_DONE:         return "TX_DONE";
-        default:                    return "TX_UNKNOWN";
-    }
+    return diag_lookup_name(s_tx_state_names, sizeof(s_tx_state_names) / sizeof(s_tx_state_names[0]),
+                            (uint32_t)state, "TX_UNKNOWN");
 }
 
 const char *ds_diag_rx_state_name(uint8_t state) {
-    switch ((ds_rx_state_t)state) {
-        case RX_STATE_IDLE:               return "RX_IDLE";
-        case RX_STATE_WAIT_SYNC:          return "RX_WAIT_SYNC";
-        case RX_STATE_WAIT_DATA:          return "RX_WAIT_DATA";
-        case RX_STATE_SEND_ACK:           return "RX_SEND_ACK";
-        case RX_STATE_WAIT_DATA_TRIAL:    return "RX_WAIT_DATA_TRIAL";
-        case RX_STATE_WAIT_BASE_RECOVERY: return "RX_WAIT_BASE_RECOVERY";
-        case RX_STATE_EOF_LINGER:         return "RX_EOF_LINGER";
-        default:                          return "RX_UNKNOWN";
-    }
+    return diag_lookup_name(s_rx_state_names, sizeof(s_rx_state_names) / sizeof(s_rx_state_names[0]),
+                            (uint32_t)state, "RX_UNKNOWN");
 }
 
 int ds_diag_format_event(const ds_trace_event_t *e, char *dst, size_t dst_size) {
@@ -214,12 +230,7 @@ size_t ds_diag_format_trace(const ds_trace_buf_t *buf, char *dst,
     size_t n = (max_events == 0U || max_events > (size_t)buf->count)
                    ? (size_t)buf->count
                    : max_events;
-    uint32_t start_idx;
-    if (buf->count < DS_TRACE_CAPACITY) {
-        start_idx = (uint32_t)(buf->count - (uint32_t)n);
-    } else {
-        start_idx = (buf->head + (uint32_t)(DS_TRACE_CAPACITY - n)) % DS_TRACE_CAPACITY;
-    }
+    uint32_t start_idx = diag_ring_start(buf, n);
 
     size_t pos = 0U;
     for (size_t i = 0U; i < n && (pos + 2U) < dst_size; i++) {

@@ -11,6 +11,7 @@
  *   nhằm đảm bảo không xảy ra xung đột bus bán song công hay chết khóa (deadlock) giữa Tx và Rx.
  */
 #include "ds_config_priv.h"
+#include "hal/ds_hal.h"
 
 /*
  * Bảng tốc độ có thể cập nhật trường chu kỳ; khởi tạo sẵn giá trị tham chiếu ở 240 MHz
@@ -18,41 +19,41 @@
  */
 static ds_rate_profile_t s_rate_table[DS_RATE_COUNT] = {
     /* RATE 0 (Cơ sở): T_hold = 40.00 us (~25 kbps), bỏ phiếu N=9, drive_low=1 (5mA), payload=16B */
-    { .hold_ns = 40000U, .hold_cycles = 9600U, .win_start_cycles = 1920U, .win_step_cycles = 660U,
+    { .hold_ns = 40000U, .hold_cycles = 9600U, .win_start_cycles = 1440U, .win_step_cycles = 480U,
       .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
     /* RATE 1: T_hold = 20.00 us (~50 kbps) */
-    { .hold_ns = 20000U, .hold_cycles = 4800U, .win_start_cycles = 960U,  .win_step_cycles = 330U,
+    { .hold_ns = 20000U, .hold_cycles = 4800U, .win_start_cycles = 720U,  .win_step_cycles = 240U,
       .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
     /* RATE 2: T_hold = 12.50 us (~80 kbps) */
-    { .hold_ns = 12500U, .hold_cycles = 3000U, .win_start_cycles = 600U,  .win_step_cycles = 206U,
+    { .hold_ns = 12500U, .hold_cycles = 3000U, .win_start_cycles = 450U,  .win_step_cycles = 150U,
       .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 3: T_hold = 8.00 us (~125 kbps) */
-    { .hold_ns = 8000U,  .hold_cycles = 1920U, .win_start_cycles = 384U,  .win_step_cycles = 132U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 4: T_hold = 5.00 us (~200 kbps) */
-    { .hold_ns = 5000U,  .hold_cycles = 1200U, .win_start_cycles = 240U,  .win_step_cycles = 82U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 5: T_hold = 3.33 us (~300 kbps) */
-    { .hold_ns = 3333U,  .hold_cycles = 800U,  .win_start_cycles = 160U,  .win_step_cycles = 55U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 6: T_hold = 2.50 us (~400 kbps), chuyển sang drive tiêu chuẩn (20mA), payload=32B */
-    { .hold_ns = 2500U,  .hold_cycles = 600U,  .win_start_cycles = 120U,  .win_step_cycles = 41U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 7: T_hold = 2.00 us (~500 kbps) */
-    { .hold_ns = 2000U,  .hold_cycles = 480U,  .win_start_cycles = 96U,   .win_step_cycles = 33U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 8: T_hold = 1.50 us (~667 kbps), giảm cửa sổ bỏ phiếu xuống N=7 (ngưỡng 4) */
-    { .hold_ns = 1500U,  .hold_cycles = 360U,  .win_start_cycles = 72U,   .win_step_cycles = 33U,
-      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 9: T_hold = 1.20 us (~833 kbps), N=5 (ngưỡng 3), tăng payload=64B để tối ưu hiệu suất */
-    { .hold_ns = 1200U,  .hold_cycles = 288U,  .win_start_cycles = 58U,   .win_step_cycles = 39U,
-      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 10: T_hold = 0.90 us (~1.11 Mbps), N=5 */
-    { .hold_ns = 900U,   .hold_cycles = 216U,  .win_start_cycles = 43U,   .win_step_cycles = 29U,
-      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 11: T_hold = 0.60 us (~1.67 Mbps), N=3 (ngưỡng 2) */
-    { .hold_ns = 600U,   .hold_cycles = 144U,  .win_start_cycles = 29U,   .win_step_cycles = 39U,
-      .vote_n = 3U, .vote_thresh = 2U, .drive_low = 0U, .max_payload = 64U },
+    /* RATE 3: T_hold = 8.00 us (~125 kbps), giảm cửa sổ bỏ phiếu xuống N=7 (ngưỡng 4) */
+    { .hold_ns = 8000U,  .hold_cycles = 1920U, .win_start_cycles = 288U,  .win_step_cycles = 128U,
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
+    /* RATE 4: T_hold = 5.00 us (~200 kbps), N=7 */
+    { .hold_ns = 5000U,  .hold_cycles = 1200U, .win_start_cycles = 180U,  .win_step_cycles = 80U,
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
+    /* RATE 5: T_hold = 3.33 us (~300 kbps), N=7 */
+    { .hold_ns = 3333U,  .hold_cycles = 800U,  .win_start_cycles = 120U,  .win_step_cycles = 53U,
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
+    /* RATE 6: T_hold = 2.50 us (~400 kbps), chuyển sang drive tiêu chuẩn (20mA), N=5 (ngưỡng 3), payload=32B */
+    { .hold_ns = 2500U,  .hold_cycles = 600U,  .win_start_cycles = 90U,   .win_step_cycles = 60U,
+      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 32U },
+    /* RATE 7: T_hold = 2.00 us (~500 kbps), N=5 */
+    { .hold_ns = 2000U,  .hold_cycles = 480U,  .win_start_cycles = 72U,   .win_step_cycles = 48U,
+      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 32U },
+    /* RATE 8: T_hold = 1.50 us (~667 kbps), N=1 (lấy mẫu 20% + trễ APB) */
+    { .hold_ns = 1500U,  .hold_cycles = 360U,  .win_start_cycles = 72U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 32U },
+    /* RATE 9: T_hold = 1.20 us (~833 kbps), N=1 (lấy mẫu 20% + trễ APB), tăng payload=64B */
+    { .hold_ns = 1200U,  .hold_cycles = 288U,  .win_start_cycles = 58U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
+    /* RATE 10: T_hold = 0.90 us (~1.11 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+    { .hold_ns = 900U,   .hold_cycles = 216U,  .win_start_cycles = 43U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
+    /* RATE 11: T_hold = 0.60 us (~1.67 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+    { .hold_ns = 600U,   .hold_cycles = 144U,  .win_start_cycles = 29U,   .win_step_cycles = 0U,
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
 };
 
 /* Tần số CPU hiện đang được dùng để tính các giá trị chu kỳ trong `s_rate_table`. */
@@ -69,10 +70,10 @@ static uint32_t ds_ceil_us_from_ns(uint64_t ns) {
  * 2. Với mỗi mức tốc độ 0..11:
  *    - `hold_cycles = round(hold_ns * cpu_freq_mhz / 1000)` (cộng 500 trước khi chia 1000 để làm tròn gần nhất).
  *      Kẹp tối thiểu 4 chu kỳ để vòng chờ phần cứng luôn hợp lệ ngay cả ở tần số thấp.
- *    - `win_start_cycles = round(hold_cycles * 20%)`: bỏ qua 20% đầu bit nơi tín hiệu đang tăng/giảm và rung (ringing).
- *    - `win_span = floor(hold_cycles * 55%)`: trải đều `vote_n` mẫu trong khoảng ổn định [20% .. 75%] của bit,
- *      chừa lại 25% cuối để tránh trôi đồng hồ (clock drift) sang bit kế tiếp.
- *    - `win_step_cycles = win_span / (vote_n - 1)`: khoảng cách chu kỳ giữa hai lần đọc GPIO liên tiếp.
+ *    - Nếu `vote_n > 1`: `win_start_cycles = round(hold_cycles * 15%)`, `win_span = floor(hold_cycles * 40%)`
+ *      để trải đều `vote_n` mẫu trong khoảng ổn định [15% .. 55%] của bit, và `win_step_cycles = win_span / (vote_n - 1)`.
+ *    - Nếu `vote_n == 1`: lấy mẫu đơn tại `win_start_cycles = round(hold_cycles * 20%)`, `win_step_cycles = 0`
+ *      (cộng trễ đọc APB GPIO tự nhiên để mẫu rơi quanh giữa bit ở RATE 8..11).
  */
 void ds_config_init(uint32_t cpu_freq_mhz) {
     if (cpu_freq_mhz == 0U || cpu_freq_mhz == s_configured_mhz) {
@@ -85,9 +86,16 @@ void ds_config_init(uint32_t cpu_freq_mhz) {
         if (hold_cyc < 4U) {
             hold_cyc = 4U;
         }
-        uint32_t win_start = (hold_cyc * 20U + 50U) / 100U;
-        uint32_t win_span = (hold_cyc * 55U) / 100U;
-        uint32_t win_step = (p->vote_n > 1U) ? (win_span / (uint32_t)(p->vote_n - 1U)) : 0U;
+        uint32_t win_start;
+        uint32_t win_step;
+        if (p->vote_n > 1U) {
+            win_start = (hold_cyc * 15U + 50U) / 100U;
+            uint32_t win_span = (hold_cyc * 40U) / 100U;
+            win_step = win_span / (uint32_t)(p->vote_n - 1U);
+        } else {
+            win_start = (hold_cyc * 20U + 50U) / 100U;
+            win_step = 0U;
+        }
 
         p->hold_cycles = hold_cyc;
         p->win_start_cycles = win_start;
@@ -100,14 +108,14 @@ const ds_rate_profile_t *ds_config_get_rate_table(void) {
     return s_rate_table;
 }
 
-const ds_rate_profile_t *ds_config_get_rate(uint8_t rate_id) {
+const ds_rate_profile_t *DS_IRAM_ATTR ds_config_get_rate(uint8_t rate_id) {
     if (rate_id >= DS_RATE_COUNT) {
         rate_id = (uint8_t)(DS_RATE_COUNT - 1U);
     }
     return &s_rate_table[rate_id];
 }
 
-uint8_t ds_config_max_payload(uint8_t rate_id) {
+uint8_t DS_IRAM_ATTR ds_config_max_payload(uint8_t rate_id) {
     return ds_config_get_rate(rate_id)->max_payload;
 }
 
@@ -136,7 +144,7 @@ uint32_t ds_config_guard_tx_us(uint8_t rate_id) {
  *  - `T_rx_fallback_base < T_tx_re_wake_delay`: đảm bảo Rx đã hạ về RATE 0 TRƯỚC khi Tx phát lại Wake.
  *  - `T_rx_session_timeout < T_tx_session_abort`: Rx kết thúc phiên trước khi Tx từ bỏ hoàn toàn.
  *
- * Với mỗi mức tốc độ `r` từ 0..11, kiểm tra tính hợp lệ của hồ sơ (`vote_n` lẻ >= 3,
+ * Với mỗi mức tốc độ `r` từ 0..11, kiểm tra tính hợp lệ của hồ sơ (`vote_n` lẻ >= 1: 1, 3, 5, 7 hoặc 9,
  * `vote_thresh = vote_n/2 + 1`, `max_payload` hợp lệ) và 5 bất biến theo từng tốc độ:
  *  - Bất biến 1: `T_guard_rx(R) <= T_rx_ack_deadline < T_tx_ack_timeout`
  *                (Rx kịp đổi chiều gửi ACK trước deadline, và deadline phải nhỏ hơn timeout chờ ACK của Tx).
@@ -175,7 +183,7 @@ bool ds_config_verify_invariants(void) {
 
     for (uint8_t r = 0U; r < DS_RATE_COUNT; r++) {
         const ds_rate_profile_t *p = &s_rate_table[r];
-        if (p->hold_ns == 0U || p->vote_n < 3U || (p->vote_n & 1U) == 0U) {
+        if (p->hold_ns == 0U || p->vote_n < 1U || (p->vote_n & 1U) == 0U) {
             return false;
         }
         if (p->vote_thresh != (uint8_t)((p->vote_n / 2U) + 1U)) {

@@ -17,7 +17,6 @@ typedef struct {
 typedef struct {
     ds_mock_ep_t     ep[2];
     uint32_t         cpu_freq_mhz;
-    uint8_t          max_rate_id;
     uint64_t         time_ns;
     int64_t          time_us_cached;
     uint32_t         cycles_cached;
@@ -58,9 +57,6 @@ static void mock_add_ns(uint64_t ns) {
 static void mock_ensure_defaults(void) {
     if (s_bus.cpu_freq_mhz == 0U) {
         s_bus.cpu_freq_mhz = 240U;
-    }
-    if (s_bus.max_rate_id == 0U) {
-        s_bus.max_rate_id = (uint8_t)(DS_RATE_COUNT - 1U);
     }
 }
 
@@ -118,19 +114,11 @@ static uint8_t mock_resolve_bus(void) {
 void ds_hal_mock_reset(void) {
     memset(&s_bus, 0, sizeof(s_bus));
     s_bus.cpu_freq_mhz = 240U;
-    s_bus.max_rate_id = (uint8_t)(DS_RATE_COUNT - 1U);
 }
 
 void ds_hal_mock_set_cpu_freq_mhz(uint32_t mhz) {
     s_bus.cpu_freq_mhz = (mhz > 0U) ? mhz : 240U;
     mock_sync_clock_cache();
-}
-
-void ds_hal_mock_set_max_rate(uint8_t max_rate_id) {
-    if (max_rate_id >= DS_RATE_COUNT) {
-        max_rate_id = (uint8_t)(DS_RATE_COUNT - 1U);
-    }
-    s_bus.max_rate_id = max_rate_id;
 }
 
 void ds_hal_mock_set_fault(ds_mock_fault_t fault, uint32_t target_frame_idx,
@@ -230,11 +218,6 @@ ds_err_t ds_hal_validate_pins(int pin_d, int pin_s) {
 uint32_t ds_hal_cpu_freq_mhz(void) {
     mock_ensure_defaults();
     return s_bus.cpu_freq_mhz;
-}
-
-uint8_t ds_hal_max_supported_rate(void) {
-    mock_ensure_defaults();
-    return s_bus.max_rate_id;
 }
 
 uint32_t ds_hal_us_to_cycles(uint32_t us) {

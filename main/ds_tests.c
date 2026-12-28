@@ -397,7 +397,6 @@ static void test_ut06_diag(ds_test_summary_t *sum)
 #  define ds_hal_is_pin_safe             dsm_hal_is_pin_safe
 #  define ds_hal_validate_pins           dsm_hal_validate_pins
 #  define ds_hal_cpu_freq_mhz            dsm_hal_cpu_freq_mhz
-#  define ds_hal_max_supported_rate      dsm_hal_max_supported_rate
 #  define ds_hal_us_to_cycles            dsm_hal_us_to_cycles
 #  define ds_hal_ns_to_cycles            dsm_hal_ns_to_cycles
 #  define ds_hal_port_init               dsm_hal_port_init
@@ -421,7 +420,6 @@ static void test_ut06_diag(ds_test_summary_t *sum)
 #  define ds_hal_crc32_le                dsm_hal_crc32_le
 #  define ds_hal_mock_reset              dsm_hal_mock_reset
 #  define ds_hal_mock_set_cpu_freq_mhz   dsm_hal_mock_set_cpu_freq_mhz
-#  define ds_hal_mock_set_max_rate       dsm_hal_mock_set_max_rate
 #  define ds_hal_mock_set_fault          dsm_hal_mock_set_fault
 #  define ds_hal_mock_clear_faults       dsm_hal_mock_clear_faults
 #  define ds_hal_mock_set_wire_open      dsm_hal_mock_set_wire_open

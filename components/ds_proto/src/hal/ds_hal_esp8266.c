@@ -114,17 +114,6 @@ uint32_t ds_hal_cpu_freq_mhz(void) {
     return s_cpu_freq_mhz;
 }
 
-/* Kẹp tốc độ tối đa trên ESP8266:
- * - 160 MHz: tối đa RATE 3 (125 kbps, T_hold = 8.0 µs) — đã kiểm chứng 0 lỗi trên LX106.
- * - 80 MHz: tối đa RATE 2 (80 kbps, T_hold = 12.5 µs). */
-uint8_t ds_hal_max_supported_rate(void) {
-    uint32_t mhz = ds_hal_cpu_freq_mhz();
-    if (mhz >= 160U) {
-        return 3U; /* RATE 3 (125 kbps, T_hold=8.0 µs) đã chứng minh 0 lỗi trên LX106 @ 160 MHz */
-    }
-    return 2U;     /* RATE 2 (80 kbps, T_hold=12.5 µs) @ 80 MHz */
-}
-
 uint32_t ds_hal_us_to_cycles(uint32_t us) {
     return (uint32_t)((uint64_t)us * (uint64_t)ds_hal_cpu_freq_mhz());
 }
@@ -153,12 +142,16 @@ ds_err_t ds_hal_port_init(ds_hal_port_t *p, int pin_d, int pin_s,
     p->pin_s = pin_s;
     p->mask_d = (1UL << (uint32_t)pin_d);
     p->mask_s = (1UL << (uint32_t)pin_s);
+    p->reg_in = (volatile const uint32_t *)&GPI;
+    p->reg_w1ts = (volatile uint32_t *)&GPOS;
+    p->reg_w1tc = (volatile uint32_t *)&GPOC;
     p->drive_low = 1U;
     p->is_rx = with_wake_isr ? 1U : 0U;
     s_cpu_freq_mhz = (uint32_t)system_get_cpu_freq();
     if (s_cpu_freq_mhz == 0U) {
         s_cpu_freq_mhz = 160U;
     }
+    p->cpu_mhz = s_cpu_freq_mhz;
     priv->last_t32 = system_get_time();
     s_last_wdt_feed_us = priv->last_t32;
 
