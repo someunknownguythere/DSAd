@@ -28,7 +28,7 @@ static bool     s_crc_inited = false;
  *   Khởi tạo `c8 = i`, lặp 8 lần: nếu bit MSB (`0x80`) là 1 thì dịch trái 1 bit rồi XOR với đa thức `0x2F`;
  *   ngược lại chỉ dịch trái 1 bit.
  */
-void ds_crc_init(void) {
+DS_IRAM_ATTR void ds_crc_init(void) {
     if (s_crc_inited) {
         return;
     }

@@ -3,6 +3,26 @@
 Mọi thay đổi đáng chú ý của **DSAd — Data Strobe Adaptive Transfer protocol** được ghi lại tại tệp này.
 Dự án tuân theo quy ước [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và đánh số phiên bản theo [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2027-01-02
+
+### Tối ưu thông lượng (`max_payload` tối đa theo từng bậc tốc độ)
+- **Mở rộng `DS_MAX_PAYLOAD_LEN` từ `64 B` → `127 B`** (tối đa 7-bit `HDR0.LEN`, `DS_MAX_DATA_BYTES = 131 B`) trong `components/ds_proto/include/ds_types.h`.
+- **Tối ưu `max_payload` cho từng bậc `R0..R13` trong `components/ds_proto/src/ds_config.c`** (đều đơn điệu không giảm và thỏa mãn chặt toàn bộ 6 bất biến thời gian, gồm `T_data_max < 8.30 ms` cho `EOF_LINGER`):
+  - `R0` (`40 µs`): `16 B → 20 B` (`T_data_max = 7.76 ms`)
+  - `R1` (`20 µs`): `16 B → 44 B` (`T_data_max = 7.72 ms`)
+  - `R2` (`12.5 µs`): `16 B → 76 B` (`T_data_max = 8.03 ms`)
+  - `R3` (`8.0 µs`): `16 B → 120 B` (`T_data_max = 7.96 ms`)
+  - `R4..R13` (`5.0 µs .. 0.40 µs`): `16/32/64 B → 127 B` (`T_data_max = 5.25 ms .. 0.42 ms`)
+- Đồng bộ `RATE_MAX_PAYLOAD[DS_RATE_COUNT]` trong các ví dụ (`devkit_dual_core`, `c3_rx`, `rx_esp8266.ino`), cập nhật kiểm thử biên `UT-02` trong `main/ds_tests.c`, và đồng bộ bản sao ESP8266.
+
+### Sửa lỗi & Đồng bộ mã nguồn (từ kiểm toán `v1.2.1`)
+- **`ds_tx.c` (sửa lỗi thiếu `CRC-32` khi hồi phục `DS_ATYPE_DONE`):** trong `tx_run_session()`, khi phục hồi về `RATE 0` nhận `DS_ATYPE_DONE` (Rx đã nhận `DATA_EOF` cuối nhưng mất toàn bộ ACK), Tx cập nhật `stats.global_crc32` và `offset` cho lát cuối đang chờ (`is_recovery && have_slice`) trước khi chuyển sang `TX_STATE_DONE`.
+- **`ds_config.c`:** thay hệ số viết cứng `4U` bằng `(1U + DS_MAX_RETRIES)` trong bất biến 4 của `ds_config_verify_invariants()`; gắn `DS_IRAM_ATTR` cho `ds_config_idle_rearm_us()` và `ds_ceil_us_from_ns()`.
+- **`ds_rx.c`:** ghi nhận nhất quán sự kiện `DS_EV_RX_DONE` cả khi `RX_STATE_EOF_LINGER` thoát bằng `DS_ERR_TIMEOUT_SOF`.
+- **`ds_phy.c` & `ds_crc.c`:** gắn `DS_IRAM_ATTR` cho `phy_wait_idle_release()` và `ds_crc_init()` để tránh gọi hàm Flash từ ngữ cảnh IRAM.
+- **Đồng bộ manifest & docstring/comment:** cập nhật `components/ds_proto/idf_component.yml` trên nhánh `main` lên `"1.3.0"`; sửa docstring chính xác cho `DS_ATYPE_DONE`/`DS_ATYPE_CTRL_ACK` (`ds_frame.h`), `DS_EV_RX_FALSE_WAKE` (`ds_diag.h`), `ds_hal_validate_pins()` (`ds_hal.h`), và các comment cũ trong ví dụ (`c3_tx`, `c3_rx`, `devkit_dual_core`, `tx_esp32c3`).
+- **Kết quả đo chuẩn `1 m`:** bổ sung thư mục `results/` (`benchmark_1m_summary.md`, `benchmark_1m_raw.csv`, `benchmark_1m_raw.json` — 140/140 lượt `CRC-32 MATCH`, `AppLoss = 0.00%`).
+
 ## [1.2.1] - 2026-12-29
 
 ### Đã thêm & Điều chỉnh (`components/ds_proto/`)

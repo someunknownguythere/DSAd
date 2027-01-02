@@ -72,7 +72,7 @@ bool ds_hal_is_pin_safe(int pin);
 
 /**
  * @brief Kiểm tra tính hợp lệ của cặp chân `(pin_d, pin_s)` (an toàn, khác nhau, cùng bank thanh ghi nếu yêu cầu).
- * @return `DS_OK` nếu hợp lệ, `DS_ERR_UNSAFE_PIN` hoặc `DS_ERR_ARG` nếu từ chối.
+ * @return `DS_OK` nếu hợp lệ, `DS_ERR_UNSAFE_PIN` nếu từ chối (trùng chân, ngoài vùng, khác bank hoặc chân cấm).
  */
 ds_err_t ds_hal_validate_pins(int pin_d, int pin_s);
 

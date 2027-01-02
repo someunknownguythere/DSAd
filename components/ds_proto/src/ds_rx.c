@@ -530,6 +530,8 @@ ds_err_t ds_rx_receive_session(ds_rx_handle_t handle, uint32_t wait_wake_ms,
             ds_phy_rx_metrics_t m;
             ds_err_t err = rx_recv_frame(ctx, r_old, (uint32_t)rem_us, &frame, &m);
             if (err == DS_ERR_TIMEOUT_SOF) {
+                rx_log(ctx, DS_EV_RX_DONE, r_old, ctx->last_eof_seq,
+                       DS_OK, 0U, ctx->current_offset);
                 done_flag = true;
                 break;
             }

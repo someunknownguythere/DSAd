@@ -18,55 +18,55 @@
  * và sẽ được quy đổi lại trong `ds_config_init()` nếu CPU chạy ở tần số khác.
  */
 static ds_rate_profile_t s_rate_table[DS_RATE_COUNT] = {
-    /* RATE 0 (Cơ sở): T_hold = 40.00 us (~25 kbps), bỏ phiếu N=9, drive_low=1 (5mA), payload=16B */
+    /* RATE 0 (Cơ sở): T_hold = 40.00 us (~25 kbps), bỏ phiếu N=9, drive_low=1 (5mA), payload=20B (T_data_max=7.76 ms < 8.30 ms) */
     { .hold_ns = 40000U, .hold_cycles = 9600U, .win_start_cycles = 1440U, .win_step_cycles = 480U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 1: T_hold = 20.00 us (~50 kbps) */
+      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 20U },
+    /* RATE 1: T_hold = 20.00 us (~50 kbps), payload=44B (T_data_max=7.72 ms) */
     { .hold_ns = 20000U, .hold_cycles = 4800U, .win_start_cycles = 720U,  .win_step_cycles = 240U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 2: T_hold = 12.50 us (~80 kbps) */
+      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 44U },
+    /* RATE 2: T_hold = 12.50 us (~80 kbps), payload=76B (T_data_max=8.03 ms) */
     { .hold_ns = 12500U, .hold_cycles = 3000U, .win_start_cycles = 450U,  .win_step_cycles = 150U,
-      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 3: T_hold = 8.00 us (~125 kbps), giảm cửa sổ bỏ phiếu xuống N=7 (ngưỡng 4) */
+      .vote_n = 9U, .vote_thresh = 5U, .drive_low = 1U, .max_payload = 76U },
+    /* RATE 3: T_hold = 8.00 us (~125 kbps), bỏ phiếu N=7 (ngưỡng 4), payload=120B (T_data_max=7.96 ms) */
     { .hold_ns = 8000U,  .hold_cycles = 1920U, .win_start_cycles = 288U,  .win_step_cycles = 128U,
-      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 4: T_hold = 5.00 us (~200 kbps), N=7 */
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 120U },
+    /* RATE 4: T_hold = 5.00 us (~200 kbps), N=7, payload=127B (tối đa 7-bit LEN, T_data_max=5.25 ms) */
     { .hold_ns = 5000U,  .hold_cycles = 1200U, .win_start_cycles = 180U,  .win_step_cycles = 80U,
-      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 5: T_hold = 3.33 us (~300 kbps), N=7 */
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 127U },
+    /* RATE 5: T_hold = 3.33 us (~300 kbps), N=7, payload=127B */
     { .hold_ns = 3333U,  .hold_cycles = 800U,  .win_start_cycles = 120U,  .win_step_cycles = 53U,
-      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 16U },
-    /* RATE 6: T_hold = 2.50 us (~400 kbps), chuyển sang drive tiêu chuẩn (20mA), N=5 (ngưỡng 3), payload=32B */
+      .vote_n = 7U, .vote_thresh = 4U, .drive_low = 1U, .max_payload = 127U },
+    /* RATE 6: T_hold = 2.50 us (~400 kbps), drive tiêu chuẩn (20mA), N=5 (ngưỡng 3), payload=127B */
     { .hold_ns = 2500U,  .hold_cycles = 600U,  .win_start_cycles = 90U,   .win_step_cycles = 60U,
-      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 7: T_hold = 2.00 us (~500 kbps), N=5 */
+      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 7: T_hold = 2.00 us (~500 kbps), N=5, payload=127B */
     { .hold_ns = 2000U,  .hold_cycles = 480U,  .win_start_cycles = 72U,   .win_step_cycles = 48U,
-      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 8: T_hold = 1.50 us (~667 kbps), N=1 (lấy mẫu 20% + trễ APB) */
+      .vote_n = 5U, .vote_thresh = 3U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 8: T_hold = 1.50 us (~667 kbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 1500U,  .hold_cycles = 360U,  .win_start_cycles = 72U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 32U },
-    /* RATE 9: T_hold = 1.20 us (~833 kbps), N=1 (lấy mẫu 20% + trễ APB), tăng payload=64B */
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 9: T_hold = 1.20 us (~833 kbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 1200U,  .hold_cycles = 288U,  .win_start_cycles = 58U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 10: T_hold = 0.90 us (~1.11 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 10: T_hold = 0.90 us (~1.11 Mbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 900U,   .hold_cycles = 216U,  .win_start_cycles = 43U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 11: T_hold = 0.60 us (~1.67 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 11: T_hold = 0.60 us (~1.67 Mbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 600U,   .hold_cycles = 144U,  .win_start_cycles = 29U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 12: T_hold = 0.50 us (~2.00 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 12: T_hold = 0.50 us (~2.00 Mbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 500U,   .hold_cycles = 120U,  .win_start_cycles = 24U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
-    /* RATE 13: T_hold = 0.40 us (~2.50 Mbps), N=1 (lấy mẫu 20% + trễ APB) */
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
+    /* RATE 13: T_hold = 0.40 us (~2.50 Mbps), N=1 (lấy mẫu 20% + trễ APB), payload=127B */
     { .hold_ns = 400U,   .hold_cycles = 96U,   .win_start_cycles = 19U,   .win_step_cycles = 0U,
-      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 64U },
+      .vote_n = 1U, .vote_thresh = 1U, .drive_low = 0U, .max_payload = 127U },
 };
 
 /* Tần số CPU hiện đang được dùng để tính các giá trị chu kỳ trong `s_rate_table`. */
 static uint32_t s_configured_mhz = 240U;
 
 /* Làm tròn lên từ nanosecond sang microsecond: ceil(ns / 1000). */
-static uint32_t ds_ceil_us_from_ns(uint64_t ns) {
+static uint32_t DS_IRAM_ATTR ds_ceil_us_from_ns(uint64_t ns) {
     return (uint32_t)((ns + 999ULL) / 1000ULL);
 }
 
@@ -125,7 +125,7 @@ uint8_t DS_IRAM_ATTR ds_config_max_payload(uint8_t rate_id) {
     return ds_config_get_rate(rate_id)->max_payload;
 }
 
-uint32_t ds_config_idle_rearm_us(uint8_t rate_id) {
+uint32_t DS_IRAM_ATTR ds_config_idle_rearm_us(uint8_t rate_id) {
     uint32_t two_hold = ds_ceil_us_from_ns(2ULL * (uint64_t)ds_config_get_rate(rate_id)->hold_ns);
     return (two_hold < DS_T_IDLE_REARM_MAX_US) ? two_hold : DS_T_IDLE_REARM_MAX_US;
 }
@@ -225,8 +225,8 @@ bool ds_config_verify_invariants(void) {
               DS_T_TX_RETRY_WAIT_SWITCH_US)) {
             return false;
         }
-        /* 4. Toàn bộ 4 lượt truyền tối đa nằm gọn trước mốc Rx hạ về RATE 0 */
-        if (!((4U * (data_max_us + DS_T_TX_RETRY_WAIT_SWITCH_US)) <
+        /* 4. Toàn bộ (1 + DS_MAX_RETRIES) lượt truyền tối đa nằm gọn trước mốc Rx hạ về RATE 0 */
+        if (!(((1U + DS_MAX_RETRIES) * (data_max_us + DS_T_TX_RETRY_WAIT_SWITCH_US)) <
               (DS_T_RX_FALLBACK_BASE_MS * 1000U))) {
             return false;
         }

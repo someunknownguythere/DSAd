@@ -40,7 +40,7 @@ typedef enum {
     DS_EV_TX_STATS,          /**< Tx gửi khung tổng kết CTRL_STATS cuối phiên. */
     DS_EV_TX_DONE,           /**< Tx hoàn tất phiên truyền. */
     DS_EV_RX_WAKE,           /**< Rx phát hiện xung Wake hợp lệ (>= 80 us). */
-    DS_EV_RX_FALSE_WAKE,     /**< Rx phát hiện xung giả (< 80 us) và bỏ qua. */
+    DS_EV_RX_FALSE_WAKE,     /**< Hết thời gian chờ CTRL_SYNC (100 ms) sau xung Wake hợp lệ. */
     DS_EV_RX_SYNC,           /**< Rx nhận thành công khung CTRL_SYNC. */
     DS_EV_RX_DATA_OK,        /**< Rx nhận khung DATA/DATA_EOF hợp lệ. */
     DS_EV_RX_ACK_TX,         /**< Rx đã phát khung ACK phản hồi. */
