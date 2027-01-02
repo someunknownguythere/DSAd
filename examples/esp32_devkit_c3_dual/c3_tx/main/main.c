@@ -7,7 +7,7 @@
  *     (tránh hoàn toàn `GPIO 5..10` và USB `18/19`).
  *   - Tương thích 100% khung ứng dụng DSCH (8 B header + gói giả warmup + payload tới 16384 B)
  *     với `devkit_dual_core` (RX trên ESP32 DevKit v1) và `c3_rx`.
- *   - Trần tốc độ mặc định trên ESP32-C3 (160 MHz): mở toàn dải `RATE 0..11` (tự thích nghi hoặc khóa cứng).
+ *   - Trần tốc độ mặc định trên ESP32-C3 (160 MHz): mở toàn dải `RATE 0..13` (tự thích nghi hoặc khóa cứng).
  *   - Nối dây kiểm thử với ESP32 DevKit v1 RX:
  *       C3 GPIO 3 (D) <-> DevKit GPIO 25 (RX_D)
  *       C3 GPIO 4 (S) <-> DevKit GPIO 26 (RX_S)

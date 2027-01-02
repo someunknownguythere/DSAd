@@ -22,9 +22,9 @@ extern "C" {
 #define DS_RATE_COUNT       14U
 /** Chỉ số tốc độ cơ sở dùng cho bắt tay (handshake) và khôi phục liên kết (25 kbps). */
 #define DS_BASE_RATE_ID     0U
-/** Kích thước payload tối đa tính theo byte trên tất cả các mức tốc độ (RATE 9..13). */
-#define DS_MAX_PAYLOAD_LEN  64U
-/** Kích thước thô tối đa của khung DATA/CTRL: HDR0(1) + HDR1(1) + PAYLOAD(<=64) + CRC16(2). */
+/** Kích thước payload tối đa tính theo byte trên tất cả các mức tốc độ (giới hạn 7-bit `HDR0.LEN`, RATE 4..13). */
+#define DS_MAX_PAYLOAD_LEN  127U
+/** Kích thước thô tối đa của khung DATA/CTRL: HDR0(1) + HDR1(1) + PAYLOAD(<=127) + CRC16(2). */
 #define DS_MAX_DATA_BYTES   (2U + DS_MAX_PAYLOAD_LEN + 2U)
 /** Kích thước cố định của khung phản hồi ACK: ACTRL(1) + CH_QUALITY(1) + CRC8(1) = 3 byte. */
 #define DS_ACK_BYTES        3U
@@ -98,7 +98,7 @@ typedef struct {
     uint8_t  vote_n;            /**< Số lần lấy mẫu lẻ cho bỏ phiếu đa số: 9, 7, 5, 3 hoặc 1. */
     uint8_t  vote_thresh;       /**< Ngưỡng thắng đa số (> N/2): tương ứng 5, 4, 3, 2 hoặc 1. */
     uint8_t  drive_low;         /**< 1 = dòng lái thấp (~5 mA, chống rung dây dài), 0 = dòng tiêu chuẩn (~20 mA). */
-    uint8_t  max_payload;       /**< Payload tối đa mỗi khung: 16B (RATE 0..5), 32B (6..8), 64B (9..13). */
+    uint8_t  max_payload;       /**< Payload tối đa mỗi khung (byte): 20 (R0), 44 (R1), 76 (R2), 120 (R3), 127 (R4..R13). */
 } ds_rate_profile_t;
 
 /**

@@ -22,7 +22,7 @@
 #include "ds_config_priv.h"
 
 /* Chờ bus được nhả về trạng thái IDLE `(1,1)` (0x03) trong giới hạn `timeout_us`. */
-static ds_err_t phy_wait_idle_release(const ds_hal_port_t *p, uint32_t timeout_us) {
+static ds_err_t DS_IRAM_ATTR phy_wait_idle_release(const ds_hal_port_t *p, uint32_t timeout_us) {
     uint32_t start = ds_hal_get_cycles();
     uint32_t limit = ds_hal_us_to_cycles(timeout_us);
     while (ds_hal_read_pair(p) != 0x03U) {

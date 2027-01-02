@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-/* Bố cục bit của HDR0: bit[7] = SEQ (0/1), bit[6:0] = LEN (độ dài payload 0..64 byte) */
+/* Bố cục bit của HDR0: bit[7] = SEQ (0/1), bit[6:0] = LEN (độ dài payload 0..127 byte) */
 #define DS_HDR0_SEQ_MASK         0x80U
 #define DS_HDR0_SEQ_SHIFT        7U
 #define DS_HDR0_LEN_MASK         0x7FU
@@ -59,9 +59,9 @@ typedef enum {
 
 /** Loại khung phản hồi ACK (mã hóa trong `ACTRL[7:6]`). */
 typedef enum {
-    DS_ATYPE_ACK      = 0U, /**< Xác nhận khung DATA thông thường. */
-    DS_ATYPE_DONE     = 1U, /**< Xác nhận khung DATA_EOF (kết thúc luồng dữ liệu). */
-    DS_ATYPE_CTRL_ACK = 2U, /**< Xác nhận khung điều khiển CTRL_SYNC hoặc CTRL_STATS. */
+    DS_ATYPE_ACK      = 0U, /**< Xác nhận khung DATA hoặc DATA_EOF. */
+    DS_ATYPE_DONE     = 1U, /**< Báo phiên đã hoàn tất khi Rx nhận CTRL_SYNC trễ trùng `last_session_id`. */
+    DS_ATYPE_CTRL_ACK = 2U, /**< Xác nhận khung điều khiển CTRL_SYNC (CTRL_STATS gửi 1 chiều không cần ACK). */
 } ds_ack_type_t;
 
 /** Mã lệnh điều khiển (`payload[0]` khi `HDR1.TYPE == DS_TYPE_CTRL`). */
@@ -73,7 +73,7 @@ typedef enum {
 /** Cấu trúc biểu diễn một khung DATA hoặc CTRL sau khi giải mã hoặc chuẩn bị đóng gói. */
 typedef struct {
     uint8_t seq;      /**< `HDR0[7]`: số thứ tự xoay vòng 1-bit (0 hoặc 1) cho Stop-and-Wait ARQ. */
-    uint8_t len;      /**< `HDR0[6:0]`: độ dài payload (0..64 byte). */
+    uint8_t len;      /**< `HDR0[6:0]`: độ dài payload (0..127 byte). */
     uint8_t type;     /**< `HDR1[7:6]`: loại khung (`ds_frame_type_t`). */
     uint8_t retry;    /**< `HDR1[5]`: cờ đánh dấu khung đang được truyền lại (0 hoặc 1). */
     uint8_t rate_id;  /**< `HDR1[3:0]`: tốc độ Tx đề nghị/yêu cầu cho bước tiếp theo (`R_new`, 0..13). */

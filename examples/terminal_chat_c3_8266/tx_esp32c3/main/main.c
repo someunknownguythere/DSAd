@@ -5,7 +5,7 @@
  * Chức năng:
  *   - Nhập một chuỗi bất kỳ trên terminal TX rồi nhấn Enter để gửi qua 2 dây Data-Strobe.
  *   - Trước khi gửi dữ liệu chuỗi thật, chương trình tự chèn một số lượng gói giả (warmup)
- *     mặc định bằng số lượng mode truyền (`DS_RATE_COUNT = 12` gói giả x 16 B = 192 B)
+ *     mặc định bằng số lượng mode truyền (`DS_RATE_COUNT = 14` gói giả x 16 B = 224 B)
  *     ngay đầu phiên truyền DSAd để thuật toán thích nghi (`ds_adapt`) đánh giá kênh và
  *     leo tới tốc độ ổn định trước khi truyền chuỗi người dùng.
  *   - Có thể thay đổi cấu hình ngay trên terminal bằng lệnh `/` (`/help`, `/warmup`, `/rate`,
@@ -19,7 +19,7 @@
  *
  * Định dạng khung ứng dụng (DSCH envelope, đóng gói trong 1 phiên ds_tx_send_stream):
  *   - offset 0..3 : magic 'D','S','C','H' (0x44, 0x53, 0x43, 0x48)
- *   - offset 4..5 : warmup_bytes (uint16_t LE, mặc định 12 * 16 = 192 B)
+ *   - offset 4..5 : warmup_bytes (uint16_t LE, mặc định 14 * 16 = 224 B)
  *   - offset 6..7 : msg_len      (uint16_t LE, 1..16384 B)
  *   - offset 8 .. 8+warmup_bytes-1 : dữ liệu giả xen kẽ mật độ chuyển cạnh cao (0xAA/0x55/PRBS)
  *   - offset 8+warmup_bytes .. end : đúng chuỗi ký tự người dùng nhập từ terminal

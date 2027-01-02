@@ -217,8 +217,16 @@ static ds_err_t tx_run_session(ds_tx_ctx_t *ctx, uint8_t session_id,
                 tx_log(ctx, DS_EV_ERR, DS_BASE_RATE_ID, tx_seq, result, 0U, offset);
                 goto cleanup;
             }
-            /* Rx báo phiên này đã kết thúc (mất ACK ở khung cuối trước đó) -> chuyển sang DONE. */
+            /* Rx báo phiên này đã kết thúc (mất ACK ở khung cuối trước đó) -> chốt CRC-32 lát cuối rồi sang DONE. */
             if (sync_ack.atype == DS_ATYPE_DONE) {
+                if (is_recovery && have_slice) {
+                    stats.global_crc32 = ds_crc32_update(stats.global_crc32,
+                                                         payload_buf, last_len);
+                    offset += (uint32_t)last_len;
+                    tx_seq ^= 1U;
+                    have_slice = false;
+                    last_len = 0U;
+                }
                 t_last_progress_us = ds_hal_time_us();
                 state = TX_STATE_DONE;
                 continue;

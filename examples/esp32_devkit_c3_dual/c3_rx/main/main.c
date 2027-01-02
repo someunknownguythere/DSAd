@@ -7,7 +7,7 @@
  *     (dùng chung cặp chân với `c3_tx`, tránh hoàn toàn `GPIO 5..10` và USB `18/19`).
  *   - Tách tiêu đề ứng dụng DSCH (8 B), bỏ qua phần gói giả warmup, in chuỗi nhận được
  *     cùng báo cáo `[RX REPORT]` đầy đủ (Goodput Effective/Steady, PDR/Drop/AppLoss,
- *     histogram tốc độ R0..R11, lỗi vật lý, đối chiếu CRC-32 với TX).
+ *     histogram tốc độ R0..R13, lỗi vật lý, đối chiếu CRC-32 với TX).
  *   - Nối dây kiểm thử với ESP32 DevKit v1 TX:
  *       DevKit GPIO 18 (TX_D) <-> C3 GPIO 3 (D)
  *       DevKit GPIO 19 (TX_S) <-> C3 GPIO 4 (S)
@@ -45,7 +45,7 @@ static const uint16_t RATE_THOLD_X100_US[DS_RATE_COUNT] = {
     4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U, 50U, 40U
 };
 static const uint8_t RATE_MAX_PAYLOAD[DS_RATE_COUNT] = {
-    16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U, 64U, 64U
+    20U, 44U, 76U, 120U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U
 };
 
 static ds_rx_handle_t s_rx = NULL;

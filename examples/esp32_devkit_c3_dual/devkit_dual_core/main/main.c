@@ -15,7 +15,7 @@
  *
  * Định dạng khung ứng dụng (DSCH envelope, dùng chung với `c3_tx` và `c3_rx`):
  *   - offset 0..3 : magic 'D','S','C','H' (0x44, 0x53, 0x43, 0x48)
- *   - offset 4..5 : warmup_bytes (uint16_t LE, mặc định 12 * 16 = 192 B)
+ *   - offset 4..5 : warmup_bytes (uint16_t LE, mặc định 14 * 16 = 224 B)
  *   - offset 6..7 : msg_len      (uint16_t LE, 1..16384 B)
  *   - offset 8 .. 8+warmup_bytes-1 : dữ liệu giả mật độ chuyển cạnh cao thích nghi đường truyền
  *   - offset 8+warmup_bytes .. end : chuỗi payload ứng dụng
@@ -67,7 +67,7 @@ static const uint16_t RATE_THOLD_X100_US[DS_RATE_COUNT] = {
     4000U, 2000U, 1250U, 800U, 500U, 333U, 250U, 200U, 150U, 120U, 90U, 60U, 50U, 40U
 };
 static const uint8_t RATE_MAX_PAYLOAD[DS_RATE_COUNT] = {
-    16U, 16U, 16U, 16U, 16U, 16U, 32U, 32U, 32U, 64U, 64U, 64U, 64U, 64U
+    20U, 44U, 76U, 120U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U, 127U
 };
 
 /* Ngữ cảnh tĩnh truyền cho callback streaming `tx_fill_cb()` của phía TX. */

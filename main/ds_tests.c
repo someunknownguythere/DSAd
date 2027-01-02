@@ -121,8 +121,8 @@ static void test_ut02_frame(ds_test_summary_t *sum)
     bool ok = true;
     uint8_t raw[DS_MAX_DATA_BYTES];
     ds_data_frame_t in, out;
-    const uint8_t lens[] = { 0U, 1U, 15U, 16U, 32U, 64U };
-    const uint8_t rates[] = { 0U, 0U, 5U, 5U, 8U, 11U };
+    const uint8_t lens[] = { 0U, 1U, 20U, 44U, 76U, 127U };
+    const uint8_t rates[] = { 0U, 0U, 0U, 1U, 2U, 12U };
 
     for (size_t i = 0U; i < sizeof(lens) && ok; i++) {
         memset(&in, 0, sizeof(in));
@@ -167,24 +167,24 @@ static void test_ut02_frame(ds_test_summary_t *sum)
         }
     }
 
-    /* Enforce max_payload(R_old): 17B rejected at RATE 5 (max 16B), 33B rejected at RATE 8 (max 32B) */
+    /* Enforce max_payload(R_old): 21B rejected at RATE 0 (max 20B), 45B rejected at RATE 1 (max 44B) */
     if (ok) {
-        uint8_t r0 = 5U;
-        uint8_t hdr0_17 = 17U;
-        if (ds_frame_expected_len_cb(hdr0_17, &r0) != 0U) {
+        uint8_t r0 = 0U;
+        uint8_t hdr0_21 = 21U;
+        if (ds_frame_expected_len_cb(hdr0_21, &r0) != 0U) {
             ok = false;
         }
-        uint8_t r8 = 8U;
-        uint8_t hdr0_33 = 33U;
-        if (ds_frame_expected_len_cb(hdr0_33, &r8) != 0U) {
+        uint8_t r1 = 1U;
+        uint8_t hdr0_45 = 45U;
+        if (ds_frame_expected_len_cb(hdr0_45, &r1) != 0U) {
             ok = false;
         }
         memset(&in, 0, sizeof(in));
-        in.len = 17U;
+        in.len = 21U;
         in.type = DS_TYPE_DATA;
-        in.rate_id = 5U;
+        in.rate_id = 0U;
         size_t packed = ds_frame_pack_data(&in, raw);
-        if (ds_frame_unpack_data(raw, packed, 5U, &out) != DS_ERR_BAD_LEN) {
+        if (ds_frame_unpack_data(raw, packed, 0U, &out) != DS_ERR_BAD_LEN) {
             ok = false;
         }
     }
